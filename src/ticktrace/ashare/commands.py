@@ -1,7 +1,6 @@
 """命令行：`ticktrace ashare ingest|adjust|reload`（design §6.5、§7.2）。"""
 
 # 子命令按需延迟导入，避免每次启动命令行都加载 ClickHouse 客户端等依赖
-# ruff: noqa: PLC0415
 
 from __future__ import annotations
 

@@ -42,7 +42,12 @@ def _registrars() -> list[Callable[[argparse._SubParsersAction[argparse.Argument
     from ticktrace.pipeline import commands as pipeline_commands
     from ticktrace.quality import commands as quality_commands
 
-    return [pipeline_commands.register, ashare_commands.register, quality_commands.register, register_backtest]
+    return [
+        pipeline_commands.register,
+        ashare_commands.register,
+        quality_commands.register,
+        register_backtest,
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
