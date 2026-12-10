@@ -73,7 +73,7 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _append_manifest(root: Path, entry: dict[str, Any]) -> None:
+def append_manifest(root: Path, entry: dict[str, Any]) -> None:
     # 多个进程可能同时封存，用 flock 串行化追加
     line = (json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n").encode()
     with (root / MANIFEST).open("ab") as f:
@@ -141,7 +141,7 @@ class SegmentWriter:
             self._first,
             self._last,
         )
-        _append_manifest(
+        append_manifest(
             self.root,
             {
                 "path": seg.raw_file,
