@@ -1,0 +1,72 @@
+{
+  "git_commit": "8d9836e3e0a8853b26603dc9729ebd673ba11f5c",
+  "git_dirty": false,
+  "generated_at_utc": "2026-12-10T20:26:46+00:00",
+  "machine": {
+    "cpu": "Apple M5 Pro",
+    "cpu_count": 18,
+    "arch": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "implementation": "CPython"
+  },
+  "dataset": {
+    "okx": "tests/fixtures/okx_btcusdt_sample.jsonl.gz",
+    "ashare": "tests/fixtures/ashare_daily_sample.csv"
+  },
+  "repeat": 5,
+  "results": {
+    "feed_only": {
+      "events": 8764,
+      "seconds": [
+        0.263489,
+        0.255453,
+        0.261459,
+        0.25981,
+        0.266971
+      ],
+      "events_per_s_median": 33520,
+      "events_per_s_min": 32828,
+      "events_per_s_max": 34308
+    },
+    "engine": {
+      "events": 12883,
+      "seconds": [
+        0.3447,
+        0.337904,
+        0.354225,
+        0.342049,
+        0.345243
+      ],
+      "events_per_s_median": 37375,
+      "events_per_s_min": 36370,
+      "events_per_s_max": 38126
+    },
+    "engine_with_events": {
+      "events": 12883,
+      "seconds": [
+        1.512713,
+        1.476889,
+        1.470664,
+        1.4682,
+        1.448498
+      ],
+      "events_per_s_median": 8760,
+      "events_per_s_min": 8516,
+      "events_per_s_max": 8894
+    },
+    "ashare_engine": {
+      "events": 2547,
+      "seconds": [
+        0.018923,
+        0.016101,
+        0.0162,
+        0.015899,
+        0.015896
+      ],
+      "events_per_s_median": 158192,
+      "events_per_s_min": 134595,
+      "events_per_s_max": 160234
+    }
+  }
+}
