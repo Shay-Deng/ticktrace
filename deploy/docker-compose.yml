@@ -24,6 +24,28 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # 实时采集器：崩溃后由 Docker 自动重启；原始层和状态目录挂载到宿主机 data/（design §6.1）
+  collector:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ticktrace-app:latest
+    profiles: ["collector"]
+    command: ["collect"]
+    environment:
+      TICKTRACE_CH_HOST: clickhouse
+      TICKTRACE_CH_PORT: "8123"
+      TICKTRACE_METRICS_PORT: "9108"
+    volumes:
+      - ../data:/app/data
+    ports:
+      - "127.0.0.1:${TICKTRACE_METRICS_HOST_PORT:-9108}:9108"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    stop_grace_period: 30s
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: ["monitoring"]

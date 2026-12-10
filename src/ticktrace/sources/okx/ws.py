@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import random
@@ -110,14 +111,13 @@ class WsSession:
             # 指数退避加抖动，避免和其他客户端同步重连
             sleep = delay * (0.5 + random.random())
             delay = min(delay * 2, self.backoff_max)
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=sleep)
-            except TimeoutError:
-                pass
 
     async def _recv_loop(self, ws: ClientConnection, stop: asyncio.Event) -> str:
         awaiting_pong_since: float | None = None
         first_data = self.stats.last_disconnect_ns != 0
+        last_rx = time.monotonic()
         while not stop.is_set():
             if self.kill_requested.is_set():
                 self.kill_requested.clear()
@@ -126,7 +126,7 @@ class WsSession:
             try:
                 frame = await asyncio.wait_for(ws.recv(), timeout=1.0)
             except TimeoutError:
-                idle = time.monotonic() - getattr(self, "_last_rx", time.monotonic())
+                idle = time.monotonic() - last_rx
                 if awaiting_pong_since is not None:
                     if time.monotonic() - awaiting_pong_since > self.pong_timeout:
                         return "pong_timeout"
@@ -135,7 +135,7 @@ class WsSession:
                     awaiting_pong_since = time.monotonic()
                 continue
             recv_ns = time.time_ns()
-            self._last_rx = time.monotonic()
+            last_rx = time.monotonic()
             awaiting_pong_since = None
             text = frame if isinstance(frame, str) else frame.decode("utf-8")
             if first_data and text != "pong" and '"data"' in text:

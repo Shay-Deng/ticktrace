@@ -1,0 +1,70 @@
+{
+  "script": "ticktrace collect",
+  "argv": [
+    "collect",
+    "--duration",
+    "100",
+    "--summary",
+    "results/m2/smoke-kill-ws.json"
+  ],
+  "run_at": "2026-12-10T17:57:00+00:00",
+  "git": {
+    "commit": "9b9e2afd77df313d02d4259fc146e98a8a8e4d2e",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "summary": {
+    "seconds": 101.2,
+    "counters": {
+      "event_connect": 4,
+      "gaps": 4,
+      "gap_filled": 4,
+      "event_fault_kill_ws": 2,
+      "event_disconnect": 2,
+      "event_recovered": 2,
+      "resync_reconnect": 1
+    },
+    "rows_written": {
+      "trades": 767,
+      "book_deltas": 33279,
+      "book_l1": 967,
+      "book_checks": 11,
+      "book_resyncs": 1,
+      "collector_events": 10,
+      "gaps": 8,
+      "clock_offsets": 1
+    },
+    "rows_dropped": {
+      "trades": 0,
+      "book_deltas": 0,
+      "book_l1": 0,
+      "book_checks": 0,
+      "book_resyncs": 0,
+      "collector_events": 0,
+      "gaps": 0,
+      "clock_offsets": 0
+    },
+    "ws": {
+      "business": {
+        "connects": 2,
+        "disconnects": 1,
+        "recovery_seconds": [
+          1.299772
+        ]
+      },
+      "public": {
+        "connects": 2,
+        "disconnects": 1,
+        "recovery_seconds": [
+          1.325928
+        ]
+      }
+    },
+    "dup_or_disorder": {}
+  }
+}

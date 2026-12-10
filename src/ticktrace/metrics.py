@@ -14,7 +14,9 @@ WS_RECOVERY = Histogram(
 WS_CONNECTED = Gauge("ticktrace_ws_connected", "连接是否在线", ["conn"])
 
 QUEUE_DEPTH = Gauge("ticktrace_queue_depth", "队列深度", ["queue"])
-QUEUE_DROPPED = Counter("ticktrace_queue_dropped_total", "因队列满而从内存丢弃的条数（已在原始层）", ["queue"])
+QUEUE_DROPPED = Counter(
+    "ticktrace_queue_dropped_total", "因队列满而从内存丢弃的条数（已在原始层）", ["queue"]
+)
 
 LATENCY_MS = Histogram(
     "ticktrace_latency_ms",
@@ -37,7 +39,10 @@ BOOK_RESYNC = Counter("ticktrace_book_resync_total", "订单簿重同步次数",
 CH_ROWS = Counter("ticktrace_ch_insert_rows_total", "写入 ClickHouse 的行数", ["table"])
 CH_ERRORS = Counter("ticktrace_ch_insert_errors_total", "写入 ClickHouse 失败次数", ["table"])
 CH_SECONDS = Histogram(
-    "ticktrace_ch_insert_seconds", "单批写入耗时", ["table"], buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10)
+    "ticktrace_ch_insert_seconds",
+    "单批写入耗时",
+    ["table"],
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10),
 )
 CH_PENDING_BATCHES = Gauge("ticktrace_ch_pending_batches", "等待写入的批次数", ["table"])
 

@@ -6,4 +6,4 @@ global:
 scrape_configs:
   - job_name: ticktrace-collector
     static_configs:
-      - targets: ["host.docker.internal:9108"]
+      - targets: ["collector:9108"]

@@ -72,7 +72,8 @@ TickTrace 是一个纯 Python 的行情数据系统，由三部分组成：
 - `inst_id`：沿用交易所写法，如 `BTC-USDT`；A 股用 baostock 写法，如 `sh.600000`。
 - 时间一律存 UTC：`exch_ts` 为 `DateTime64(3, 'UTC')`（交易所毫秒时间），`recv_ts` 为 `DateTime64(6, 'UTC')`（本机收到时间，来自 `time.time_ns()`）。
 - “交易日” `trade_date`：加密货币按 UTC+8 自然日，与 OKX 归档的切分一致；A 股使用交易所交易日。
-- 本机时钟偏差：每 5 分钟调用一次 OKX `GET /api/v5/public/time`，以往返时间中点估计偏差，写入 `clock_offsets` 表。延迟统计同时给出原始值和偏差校正值。
+- 本机时钟偏差：每 5 分钟调用一次 OKX `GET /api/v5/public/time`，连续采样 5 次取往返最短的一次，以往返中点估计偏差（误差上界为往返时间的一半），写入 `clock_offsets` 表。延迟统计同时给出原始值和偏差校正值（校正值 = 原始值 + 偏差）。
+- 本机本地时区为 UTC−5；代码中所有时间都显式使用 UTC 或 UTC+8，不依赖本地时区。
 
 ### §4.2 数值
 
@@ -140,6 +141,8 @@ data/raw/
 
 ### §5.4 幂等与版本号（G1）
 
+> 测试隔离：所有测试使用独立库 `ticktrace_test`（`tests/conftest.py` 强制设置），连续运行期间绝不写入正式库 `ticktrace`。
+
 - **行级**：业务唯一键就是排序键（如 `(exchange, inst_id, trade_id)`）。ReplacingMergeTree 在合并时保留 `ver` 最大的一行。`ver` 完全由数据决定，因此重复导入、重建都会选中同一行：
   `ver = src_rank × 10^15 + (10^15 − 1 − recv_ms)`，`src_rank`：ws=3、rest=2、archive=1。含义是优先保留实时来源，同一来源保留最早收到的那份，因为它带有真实的接收时间。
 - **批级**：文件类导入（归档、原始层重建）的 `batch_id = sha256(raw_file, 起始偏移, 结束偏移)[:16]`，并在 `ingest_batches` 中记录；已提交的批次再次导入会被跳过。实时批次的 `batch_id` 不需要确定性：行级去重已经兜底。
@@ -165,6 +168,8 @@ WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──�
 - **ClickHouse 写入**：同步客户端 `clickhouse_connect.get_client` 放在 `asyncio.to_thread` 中调用（异步客户端需要额外依赖 aiohttp，收益有限）。失败后按 0.5 秒、1 秒、2 秒……指数退避重试，上限 30 秒，期间批次在内存中排队，最多 200 批。超过上限时丢弃最旧的批次，把它的原始层区间写入重放日志，并计数 `ticktrace_queue_dropped_total{queue="db"}`。ClickHouse 恢复后由重放协程按日志重放。G1 保证重放不会产生重复。
 - **断线重连**：指数退避 0.5 秒到 30 秒，带抖动；空闲 20 秒发送 `ping`，10 秒内没收到 `pong` 就主动重连。指标 `ticktrace_ws_disconnects_total{reason}`；恢复时间定义为断开到重连后收到第一条业务推送，记入直方图 `ticktrace_ws_recovery_seconds`。
 - 重连后：订单簿自然得到新快照（重同步原因记为 `reconnect`）；成交从新连接的第一个 tradeId 和断开前最后一个 tradeId 之间找出断档，交给回补。
+- 进程重启：启动时用库中最近 2 天的最大 tradeId 初始化断档检测，重启期间漏掉的成交作为断档由 REST 补齐；停机超过 2 天时不在线补，由每日调度的归档回补和对账覆盖（REST 一次补数十万笔不划算）。
+- 运行方式：Compose 服务 `collector`（`restart: unless-stopped`），原始层挂载宿主机 `data/`。连续运行期间所有写原始层的进程都在 Docker 里运行，避免宿主机和容器之间跨文件系统的 `flock` 不可靠。
 
 ### §6.2 断档检测与回补（G2）
 
@@ -183,9 +188,10 @@ WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──�
   2. **不交叉**：更新后买一必须严格小于卖一。文档说明预开盘阶段可能交叉；BTC-USDT 现货是 7×24 连续交易，所以交叉视为错误。
   3. **删除不存在的价位**：计数 `delete_missing`，不重同步（OKX 400 档以外的价位有可能出现这种情况）。
   4. **books5 参照**：保留最近 600 个 seqId 的前 5 档；收到 books5 快照后找到相同 seqId 的状态，逐价逐量比较。不一致时重同步，原因记为 `ref_books5`。找不到相同 seqId 计为 `ref_unmatched`，不算失败。
-  5. **REST 参照**：每 60 秒请求一次 `/market/books?sz=400`，用相同方法比对前 400 档，失败原因为 `ref_rest`。
+  5. **REST 参照**：每 60 秒请求一次 `/market/books?sz=50`，用相同方法比对前 50 档，失败原因为 `ref_rest`。只比 50 档而不是 400 档，是因为每个 seqId 都要保存一份本地前 N 档快照以备查找，50 档每秒约 1,000 个价位对象，400 档要 8 倍。
 - **重同步**：退订后重新订阅该交易对的 `books` 频道，拿到新快照；记入 `book_resyncs` 和 `ticktrace_book_resync_total{reason}`。
 - 每次检查写一行 `book_checks`（类型、seqId、结果）。高频的 books5 检查按 10 秒聚合成一行（检查数、通过数、未匹配数），避免写入放大。
+- books5 报文只用于校验，不写入 `book_deltas`（原始层仍完整保存）：它和 books 快照的唯一键会冲突，且它本身可由原始层重放。
 
 ### §6.4 历史回补（`ticktrace backfill archive`）
 

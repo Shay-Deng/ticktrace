@@ -72,3 +72,50 @@ uv run ticktrace raw verify                                             # "ok": 
 ### 磁盘占用（2026-12-10）
 - 原始层 `data/raw`：126 MB（14 个归档 zip）。
 - ClickHouse `trades`：245 MiB（14,474,687 物理行，含尚未合并的验证残留）。
+
+## M2 实时采集、断档检测与回补、订单簿重建与校验（2026-12-10）
+
+### 做了什么
+- `sources/okx/ws.py`：连接、订阅、空闲 20 秒发 ping、10 秒无 pong 重连、0.5～30 秒指数退避加抖动、恢复时间统计、故障注入开关。
+- `pipeline/collector.py`：先写原始层再入队；Q1 满时丢弃内存消息并写重放日志；处理协程负责解析、断档检测、订单簿重建、books5 和 REST 参照校验、重同步（同一交易对限频 3 秒）；8 张表各自攒批写入；原始段每 15 分钟封存；时钟偏差采样；平滑退出（排空队列、写完批次、封存原始段）。
+- `store/batcher.py`：按 5,000 行或 1 秒出批；失败后指数退避重试；积压超过 200 批时丢弃最旧批次，并把它的原始层位置写入重放日志；退出时写不进去的批次同样写入重放日志。
+- `pipeline/gaps.py`：在线断档检测、离线窗口函数扫描、回补（重放日志 → 查库确认 → REST 按 tradeId 分页）。
+- `book/verify.py`：保存最近 600 个 seqId 的前 50 档，按 seqId 与参照快照比对。
+- `pipeline/journal.py`：重放日志（崩溃时中断的处理可以续做）。
+- 命令：`ticktrace collect`、`ticktrace gaps scan|fill`；脚本 `scripts/collector_report.py`；`Dockerfile` 和 Compose `collector` 服务。
+- 测试：组件单测（攒批、重放日志、断档、REST 分页、参照校验），以及本地仿交易所端到端集成测试（断档补齐、断线重连、books5 错误触发重同步、原始层复核）。
+
+### 实测结果
+| 项目 | 结果 | 出处 |
+|---|---|---|
+| 断线故障注入（真实 OKX，成交和订单簿连接各断一次） | 两次都在 1.33 秒内恢复；断线期间缺失的成交（BTC 3 笔、ETH 2 笔）由 REST 补齐；订单簿重连后按 `reconnect` 重同步 1 次 | `results/m2/smoke-kill-ws-report.json` |
+| 重启补齐 | 两次运行之间停机约 3 分钟，重启后检测到断档 BTC 472 笔、ETH 178 笔，全部由 REST 补齐，最长耗时 6.7 秒 | 同上 |
+| 订单簿参照校验（约 2 分钟） | books5 前 5 档 529/529 一致；REST 前 50 档 1/1 一致 | 同上 |
+| 采集延迟（约 2 分钟，BTC-USDT 527 笔） | 原始 P50 86.6 ms、P99 367 ms；时钟偏差 +6.7 ms（往返 198 ms），校正后 P50 93 ms、P99 374 ms | 同上 |
+| 单元和集成测试 | 65 passed，覆盖率 86% | `make check` |
+
+以上是几分钟的冒烟数据，只说明链路正确；正式指标以 7 天连续运行的统计为准。
+
+### 和设计的偏离及原因
+| 偏离 | 原因 |
+|---|---|
+| REST 参照比对 50 档，不是 400 档（design §6.3） | 每个 seqId 都要保存一份本地前 N 档，400 档的开销是 50 档的 8 倍 |
+| books5 不写入 `book_deltas` | 与 books 快照的唯一键冲突；原始层已完整保存 |
+| 重启后只在线补齐最近 2 天内的断档 | 更长的停机由每日归档回补和对账覆盖 |
+| 测试改用独立库 `ticktrace_test` | 首次运行集成测试时，仿交易所的假时钟数据写进了正式库的 `clock_offsets`（已删除）；连续运行期间必须隔离 |
+
+### 自定的待决定项
+- Q1 上限 50,000 条、积压上限 200 批：按 BTC 订单簿峰值约 10 条/秒估算，相当于 80 分钟以上的缓冲。是否需要调整，等 7 天运行后看队列深度峰值再定。
+- 处理入口的乱序、重复、丢弃注入放到 M6 和故障注入一起做。
+
+### 验收命令与预期输出
+```bash
+make up && make check                                   # 65 passed，覆盖率 ≥ 80%
+uv run ticktrace collect --duration 100 --summary results/m2/smoke-kill-ws.json &
+sleep 30; echo '{"kill_ws": "business"}' > data/state/fault.json   # 日志出现 disconnect fault_injected、recovered，随后“断档 … 回补 filled”
+uv run python scripts/collector_report.py --since <开始 UTC> --until <结束 UTC> --out results/m2/report.json
+```
+
+### 磁盘占用估算（按冒烟运行实测推算）
+- 原始层：订单簿约 2.3 KB/s（约 200 MB/天），成交约 0.13 KB/s（约 11 MB/天）。
+- ClickHouse `book_deltas`：约 3.5 KB/s（约 300 MB/天）。7 天合计约 3.5 GB。

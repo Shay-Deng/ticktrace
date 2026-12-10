@@ -10,7 +10,8 @@ lint:
 type:
 	uv run mypy
 
-test: migrate
+# 测试使用独立库 ticktrace_test（tests/conftest.py），迁移由测试自身执行
+test:
 	uv run pytest --cov=ticktrace --cov-report=term --cov-fail-under=80
 
 # 不需要数据库的单元测试
