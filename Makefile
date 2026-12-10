@@ -1,5 +1,5 @@
-# 本地与 CI 共用的检查入口（design §10、plan M0）
-.PHONY: check lint type test itest up down migrate
+# 本地与 CI 共用的检查入口（plan M0）。test 需要先 make up 启动 ClickHouse。
+.PHONY: check lint type test unit up down migrate
 
 check: lint type test
 
@@ -10,15 +10,15 @@ lint:
 type:
 	uv run mypy
 
-test:
+test: migrate
 	uv run pytest --cov=ticktrace --cov-report=term --cov-fail-under=80
 
-# 需要运行中的 ClickHouse
-itest:
-	uv run pytest -m integration
+# 不需要数据库的单元测试
+unit:
+	uv run pytest -m "not integration and not network"
 
 up:
-	docker compose -f deploy/docker-compose.yml up -d clickhouse
+	docker compose -f deploy/docker-compose.yml up -d --wait clickhouse
 
 down:
 	docker compose -f deploy/docker-compose.yml down

@@ -9,7 +9,18 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from ticktrace.core import BookAction, BookMsg, Level, Lineage, Side, Source, Trade, to_scaled
+from ticktrace.core import (
+    BookAction,
+    BookMsg,
+    Level,
+    Lineage,
+    Side,
+    Source,
+    Trade,
+    from_scaled,
+    to_scaled,
+    to_scaled_lenient,
+)
 
 EXCHANGE = "okx"
 BOOK_CHANNELS = frozenset({"books", "books5"})
@@ -96,19 +107,31 @@ def parse_rest_book(text: str, inst_id: str, recv_ns: int, lineage: Lineage) -> 
 ARCHIVE_HEADER = ("instrument_name", "trade_id", "side", "price", "size", "created_time", "source")
 
 
-def parse_archive_row(row: list[str], recv_ns: int, lineage: Lineage) -> Trade:
-    """解析归档 CSV 的一行（表头见 ARCHIVE_HEADER）。recv_ns 用归档下载时间。"""
-    return Trade(
+def parse_archive_row(row: list[str], recv_ns: int, lineage: Lineage) -> tuple[Trade, list[str]]:
+    """解析归档 CSV 的一行（表头见 ARCHIVE_HEADER）。recv_ns 用归档下载时间。
+
+    返回 (成交, 规范化说明)。归档中存在浮点序列化误差（如数量 ``0.0021595299999999998``），
+    这类值舍入到 8 位小数后入库，并在说明里记录原值，由调用方写入隔离表（design §2.2、§7.1）。
+    """
+    notes = []
+    px, px_fixed = to_scaled_lenient(row[3])
+    sz, sz_fixed = to_scaled_lenient(row[4])
+    if px_fixed:
+        notes.append(f"price {row[3]} -> {from_scaled(px)}")
+    if sz_fixed:
+        notes.append(f"size {row[4]} -> {from_scaled(sz)}")
+    trade = Trade(
         exchange=EXCHANGE,
         inst_id=row[0],
         trade_id=int(row[1]),
-        px=to_scaled(row[3]),
-        sz=to_scaled(row[4]),
+        px=px,
+        sz=sz,
         side=Side.parse(row[2]),
         exch_ts_ms=int(row[5]),
         recv_ns=recv_ns,
         lineage=lineage,
     )
+    return trade, notes
 
 
 def archive_lineage(raw_file: str, offset: int, batch_id: str, conn_id: str) -> Lineage:

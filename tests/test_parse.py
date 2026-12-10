@@ -96,5 +96,15 @@ def test_rest_book(lineage: Lineage) -> None:
 def test_archive_row_scientific_notation() -> None:
     lin = Lineage(Source.ARCHIVE, "f.zip", "f.zip", 100, "b")
     row = ["BTC-USDT", "1102735055", "sell", "47615.9", "1.1e-05", "1796659200113", "0"]
-    t = parse_archive_row(row, 7, lin)
+    t, notes = parse_archive_row(row, 7, lin)
     assert (t.trade_id, t.sz, t.side) == (1102735055, 1100, Side.SELL)
+    assert notes == []
+
+
+def test_archive_row_float_artifact_normalized() -> None:
+    lin = Lineage(Source.ARCHIVE, "f.zip", "f.zip", 0, "b")
+    # M0 实测归档中的真实样例：真实数量为 0.00215953
+    row = ["BTC-USDT", "1102753027", "sell", "47861.4", "0.0021595299999999998", "1796660149048", "0"]
+    t, notes = parse_archive_row(row, 7, lin)
+    assert t.sz == 215_953
+    assert notes == ["size 0.0021595299999999998 -> 0.00215953"]

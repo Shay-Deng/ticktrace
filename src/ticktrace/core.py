@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 # 价格、数量的定点放大倍数：1 单位 = 1e-8
 SCALE = 10**8
@@ -38,6 +38,26 @@ def to_scaled(text: str | Decimal) -> int:
     if scaled != integral:
         raise PrecisionError(f"小数位超过 {DECIMALS} 位: {text!r}")
     return int(integral)
+
+
+# 浮点序列化误差的判定阈值：舍入前后的相对差不超过 1e-12（float64 约有 15～17 位有效数字）
+FLOAT_ARTIFACT_REL_TOL = Decimal("1e-12")
+
+
+def to_scaled_lenient(text: str) -> tuple[int, bool]:
+    """与 to_scaled 相同，但能识别浮点序列化误差（如 ``0.0021595299999999998``）。
+
+    小数位超过 8 位、且舍入到 8 位后相对差不超过 FLOAT_ARTIFACT_REL_TOL 时，返回舍入值和 True；
+    差得更多则仍抛 PrecisionError。只用于已知存在这类误差的数据源（OKX 归档，design §2.2）。
+    """
+    try:
+        return to_scaled(text), False
+    except PrecisionError:
+        value = Decimal(text)
+        rounded = value.quantize(Decimal(1).scaleb(-DECIMALS), rounding=ROUND_HALF_EVEN)
+        if value != 0 and abs(rounded - value) <= abs(value) * FLOAT_ARTIFACT_REL_TOL:
+            return to_scaled(rounded), True
+        raise
 
 
 def from_scaled(value: int) -> Decimal:

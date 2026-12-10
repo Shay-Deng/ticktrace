@@ -37,6 +37,7 @@ TickTrace 是一个纯 Python 的行情数据系统，由三部分组成：
 | 每日对账、历史回补 | 官方逐笔归档 `https://static.okx.com/cdn/okex/traderecords/trades/daily/{YYYYMMDD}/{INST}-trades-{YYYY-MM-DD}.zip`，也可以通过 `GET /api/v5/public/market-data-history?module=1` 查询文件清单 | 文档写 T+2 发布，实测 12-08 的文件 12-09 07:08 已经可下载 |
 | 归档的日期边界 | **逐笔归档按 UTC+8 自然日切分**（文档：“modules 1, 2, 3, 11: UTC+8”） | 系统中“交易日”统一定义为 UTC+8 自然日 |
 | 归档格式 | CSV，表头 `instrument_name,trade_id,side,price,size,created_time,source`；`size` 会出现科学计数法（如 `1.1e-05`），解析时必须用 `Decimal` 读取并验证精确 | 实测 |
+| 归档中的浮点误差 | M1 实测 BTC-USDT 2026-12-08 的归档中有 64 行（799,987 行的 0.008%）数量是浮点序列化残留，如 `0.0021595299999999998`（真实值 0.00215953）。规则：超过 8 位小数、且舍入到 8 位后相对差 ≤ 1e-12 的值视为浮点残留，舍入后入库，并把原值写入隔离表（规则 `float_artifact`，级别 warn）；差异更大的仍按 `precision_loss` 错误隔离，不入库 | `results/m1/idempotency-*.json`，`core.to_scaled_lenient` |
 
 实时源和对账源都是 OKX，同一个 `tradeId` 空间，可以逐笔对账。币安归档和 OKX 不是同一家，不参与对账，系统中也不使用。
 
@@ -144,7 +145,7 @@ data/raw/
 - **批级**：文件类导入（归档、原始层重建）的 `batch_id = sha256(raw_file, 起始偏移, 结束偏移)[:16]`，并在 `ingest_batches` 中记录；已提交的批次再次导入会被跳过。实时批次的 `batch_id` 不需要确定性：行级去重已经兜底。
 - **读取**：对外查询、检查和对账统一用 `FINAL`；每日任务对昨天的分区执行 `OPTIMIZE TABLE … PARTITION … FINAL`，物理去重。质量规则 `duplicate_key` 统计未合并前的物理重复数（`count() − uniqExact(key)`），这是监控指标，不算错误。
 - **校验和**（与顺序无关）：
-  - 内容校验和：`groupBitXor(cityHash64(inst_id, trade_id, price, size, side, exch_ts))`，同时比较 `count()` 和 `sum(size)`。
+  - 内容校验和：`sumWithOverflow(cityHash64(inst_id, trade_id, toString(price), toString(size), side, exch_ts))`，同时比较 `count()`、`sum(size)` 和首尾 tradeId。不用 XOR：XOR 下两条相同的行会互相抵消，掩盖重复。
   - 血缘校验和：在内容列之外再加 `source, raw_file, raw_offset, recv_ts`。
 
 ## §6 行情数据管道

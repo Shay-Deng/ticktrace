@@ -6,7 +6,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ticktrace.core import PrecisionError, Side, Source, from_scaled, row_version, to_scaled
+from ticktrace.core import (
+    PrecisionError,
+    Side,
+    Source,
+    from_scaled,
+    row_version,
+    to_scaled,
+    to_scaled_lenient,
+)
 
 
 @pytest.mark.parametrize(
@@ -57,3 +65,14 @@ def test_row_version_prefers_live_then_earliest() -> None:
     assert row_version(Source.WS, t) > row_version(Source.WS, t + 1_000_000)
     with pytest.raises(ValueError, match="超出"):
         row_version(Source.WS, -1)
+
+
+def test_lenient_accepts_float_artifacts_only() -> None:
+    assert to_scaled_lenient("0.0021595299999999998") == (215_953, True)
+    assert to_scaled_lenient("0.00017852999999999999") == (17_853, True)
+    assert to_scaled_lenient("1.5") == (150_000_000, False)
+    # 差异远大于浮点误差的，仍按精度丢失处理
+    with pytest.raises(PrecisionError):
+        to_scaled_lenient("1.123456789")
+    with pytest.raises(PrecisionError):
+        to_scaled_lenient("0.000000001")

@@ -1,0 +1,143 @@
+{
+  "script": "scripts/verify_idempotency.py",
+  "argv": [
+    "--inst",
+    "BTC-USDT",
+    "--day",
+    "2026-12-08",
+    "--times",
+    "3"
+  ],
+  "run_at": "2026-12-10T17:42:56+00:00",
+  "git": {
+    "commit": "1019b1234cb932ae03e2a1ffdc6e3c22ca131467",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "guarantee": "G1 不重",
+  "inst_id": "BTC-USDT",
+  "day": "2026-12-08",
+  "runs": [
+    {
+      "run": 1,
+      "forced_reinsert": false,
+      "load": {
+        "inst_id": "BTC-USDT",
+        "day": "2026-12-08",
+        "raw_file": "okx/archive/trades/BTC-USDT/2026-12-08.zip",
+        "batches_total": 8,
+        "batches_skipped": 0,
+        "rows_inserted": 799987,
+        "rows_quarantined": 0,
+        "rows_normalized": 64,
+        "rows_out_of_day": 0,
+        "seconds": 5.907,
+        "quarantine_reasons": {
+          "float_artifact": 64
+        }
+      },
+      "checksum": {
+        "rows": 799987,
+        "volume": "12552.86712693",
+        "min_id": 1102735055,
+        "max_id": 1103535041,
+        "content": 13141791365426117158,
+        "lineage": 5797945439754490837,
+        "physical_rows": 799987,
+        "physical_unique": 799987
+      }
+    },
+    {
+      "run": 2,
+      "forced_reinsert": true,
+      "load": {
+        "inst_id": "BTC-USDT",
+        "day": "2026-12-08",
+        "raw_file": "okx/archive/trades/BTC-USDT/2026-12-08.zip",
+        "batches_total": 8,
+        "batches_skipped": 0,
+        "rows_inserted": 799987,
+        "rows_quarantined": 0,
+        "rows_normalized": 64,
+        "rows_out_of_day": 0,
+        "seconds": 5.322,
+        "quarantine_reasons": {
+          "float_artifact": 64
+        }
+      },
+      "checksum": {
+        "rows": 799987,
+        "volume": "12552.86712693",
+        "min_id": 1102735055,
+        "max_id": 1103535041,
+        "content": 13141791365426117158,
+        "lineage": 5797945439754490837,
+        "physical_rows": 1599974,
+        "physical_unique": 799987
+      }
+    },
+    {
+      "run": 3,
+      "forced_reinsert": true,
+      "load": {
+        "inst_id": "BTC-USDT",
+        "day": "2026-12-08",
+        "raw_file": "okx/archive/trades/BTC-USDT/2026-12-08.zip",
+        "batches_total": 8,
+        "batches_skipped": 0,
+        "rows_inserted": 799987,
+        "rows_quarantined": 0,
+        "rows_normalized": 64,
+        "rows_out_of_day": 0,
+        "seconds": 5.37,
+        "quarantine_reasons": {
+          "float_artifact": 64
+        }
+      },
+      "checksum": {
+        "rows": 799987,
+        "volume": "12552.86712693",
+        "min_id": 1102735055,
+        "max_id": 1103535041,
+        "content": 13141791365426117158,
+        "lineage": 5797945439754490837,
+        "physical_rows": 899974,
+        "physical_unique": 799987
+      }
+    }
+  ],
+  "normal_rerun": {
+    "inst_id": "BTC-USDT",
+    "day": "2026-12-08",
+    "raw_file": "okx/archive/trades/BTC-USDT/2026-12-08.zip",
+    "batches_total": 8,
+    "batches_skipped": 8,
+    "rows_inserted": 0,
+    "rows_quarantined": 0,
+    "rows_normalized": 0,
+    "rows_out_of_day": 0,
+    "seconds": 0.692,
+    "quarantine_reasons": {}
+  },
+  "after_optimize": {
+    "rows": 799987,
+    "volume": "12552.86712693",
+    "min_id": 1102735055,
+    "max_id": 1103535041,
+    "content": 13141791365426117158,
+    "lineage": 5797945439754490837,
+    "physical_rows": 799987,
+    "physical_unique": 799987
+  },
+  "checks": {
+    "final_rows_and_checksums_stable": true,
+    "batch_log_skips_all": true,
+    "physical_rows_equal_unique_after_optimize": true
+  },
+  "result": "PASS"
+}

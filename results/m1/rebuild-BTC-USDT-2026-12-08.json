@@ -1,0 +1,61 @@
+{
+  "script": "scripts/verify_rebuild.py",
+  "argv": [
+    "--inst",
+    "BTC-USDT",
+    "--day",
+    "2026-12-08",
+    "--sample",
+    "5000"
+  ],
+  "run_at": "2026-12-10T17:44:01+00:00",
+  "git": {
+    "commit": "1019b1234cb932ae03e2a1ffdc6e3c22ca131467",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "guarantee": "G4 可重建",
+  "inst_id": "BTC-USDT",
+  "day": "2026-12-08",
+  "raw_files_checked": 1,
+  "before": {
+    "rows": 799987,
+    "volume": "12552.86712693",
+    "min_id": 1102735055,
+    "max_id": 1103535041,
+    "content": 13141791365426117158,
+    "lineage": 5797945439754490837,
+    "physical_rows": 799987,
+    "physical_unique": 799987
+  },
+  "after": {
+    "rows": 799987,
+    "volume": "12552.86712693",
+    "min_id": 1102735055,
+    "max_id": 1103535041,
+    "content": 13141791365426117158,
+    "lineage": 5797945439754490837,
+    "physical_rows": 799987,
+    "physical_unique": 799987
+  },
+  "rebuilt_rows": 799987,
+  "rebuild_seconds": 6.067,
+  "lineage_sample": {
+    "sampled": 5000,
+    "matched": 5000,
+    "mismatches": []
+  },
+  "checks": {
+    "raw_layer_verified": true,
+    "emptied_before_rebuild": true,
+    "content_checksum_equal": true,
+    "lineage_checksum_equal": true,
+    "lineage_sample_all_match": true
+  },
+  "result": "PASS"
+}
