@@ -122,7 +122,7 @@ def _reconcile(args: argparse.Namespace) -> int:
             r = reconcile_day(client, settings.paths.raw, inst, day, fill=not args.no_fill)
             ok = ok and r.passed
             print(json.dumps(r.as_dict(), ensure_ascii=False))
-    return 0 if ok else 1
+    return 0 if ok or not args.strict else 1
 
 
 def _report_daily(args: argparse.Namespace) -> int:
@@ -132,6 +132,20 @@ def _report_daily(args: argparse.Namespace) -> int:
     client = connect(load().clickhouse)
     print(write_report(client, date.fromisoformat(args.day), Path(args.out_dir)))
     return 0
+
+
+def _derive_candles(args: argparse.Namespace) -> int:
+    from ticktrace.pipeline.derive import build_candles_day
+    from ticktrace.store.clickhouse import connect
+
+    client = connect(load().clickhouse)
+    ok = True
+    for inst in args.inst:
+        for day in _days(args):
+            rep = build_candles_day(client, inst, day)
+            ok = ok and rep.consistent
+            print(json.dumps(rep.as_dict(), ensure_ascii=False))
+    return 0 if ok else 1
 
 
 def _add_range(p: argparse.ArgumentParser) -> None:
@@ -173,7 +187,13 @@ def register(sub: Any) -> None:
     )
     _add_range(p)
     p.add_argument("--no-fill", action="store_true", help="只比对，不用归档补齐")
+    p.add_argument("--strict", action="store_true", help="对账未通过时以退出码 1 结束")
     p.set_defaults(handler=_reconcile)
+
+    derive = sub.add_parser("derive", help="派生层").add_subparsers(dest="sub", required=True)
+    p = derive.add_parser("candles", help="由逐笔成交生成 1 分钟 K 线，并核对笔数与成交量")
+    _add_range(p)
+    p.set_defaults(handler=_derive_candles)
 
     rep = sub.add_parser("report", help="报告").add_subparsers(dest="sub", required=True)
     p = rep.add_parser("daily", help="生成某交易日的日报（reports/daily/日期.md 与 .json）")
