@@ -16,3 +16,6 @@ htmlcov/
 /deploy/airflow/state/
 /deploy/.env
 .DS_Store
+
+# 本机工具目录
+/.claude/

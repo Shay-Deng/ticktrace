@@ -35,10 +35,18 @@ def environment() -> dict[str, Any]:
     }
 
 
+def _relative(script: str) -> str:
+    """脚本路径记成相对仓库根目录的形式，结果文件里不出现本机目录。"""
+    try:
+        return Path(script).resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return Path(script).name if Path(script).is_absolute() else script
+
+
 def write_result(path: Path, script: str, payload: dict[str, Any]) -> Path:
     """写结果文件：附带脚本名、命令行、git 版本、运行环境和 UTC 时间。"""
     doc = {
-        "script": script,
+        "script": _relative(script),
         "argv": sys.argv[1:],
         "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "git": git_state(),
