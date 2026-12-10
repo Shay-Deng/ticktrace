@@ -279,7 +279,8 @@ def adj_mismatch(ctx: Context) -> Outcome:
     ).result_rows
     detail: dict[str, Any] = {"compared_all": int(agg[1]), "vendor_null": int(agg[0]) - int(agg[1])}
     for (o, _), e in zip(pairs, agg[3:], strict=True):
-        detail[f"max_rel_err_{o}"] = float(e)
+        # 范围内没有可比的行时 max 返回 NULL，记为 None 而不是报错
+        detail[f"max_rel_err_{o}"] = None if e is None else float(e)
     return Outcome(int(agg[0]), int(agg[2]), _violations_from(spec, rows), detail)
 
 
@@ -330,6 +331,10 @@ def _stream(
                 yield row[0], row[1:]
 
 
+# 回表时每次查询最多带的键个数（真实数据上 10,000 个键会超过 ClickHouse HTTP 表单字段的长度上限）
+FETCH_CHUNK = 500
+
+
 def _fetch_rows(ctx: Context, found: Sequence[tuple[tuple[Any, ...], str]]) -> list[Violation]:
     """按键回表取整行 JSON 和批次号。found 为 (键值, 原因)，最多取 max_quarantine 条。"""
     spec = ctx.spec
@@ -338,12 +343,15 @@ def _fetch_rows(ctx: Context, found: Sequence[tuple[tuple[Any, ...], str]]) -> l
         return []
     keys = ", ".join(spec.key)
     where, p = scope_sql(spec, ctx.scope)
-    p["keys"] = [k for k, _ in picked]
-    rows = ctx.client.query(
+    sql = (
         f"SELECT {keys}, {_batch_expr(spec)}, formatRowNoNewline('JSONEachRow', *) FROM {spec.name} FINAL "
-        f"WHERE {where} AND ({keys}) IN {{keys:Array(Tuple({', '.join(spec.key_types)}))}}",
-        parameters=p,
-    ).result_rows
+        f"WHERE {where} AND ({keys}) IN {{keys:Array(Tuple({', '.join(spec.key_types)}))}}"
+    )
+    # 键列表作为 HTTP 表单参数传给 ClickHouse，单个字段有长度上限，按块分批回表
+    rows: list[Sequence[Any]] = []
+    for i in range(0, len(picked), FETCH_CHUNK):
+        p["keys"] = [k for k, _ in picked[i : i + FETCH_CHUNK]]
+        rows.extend(ctx.client.query(sql, parameters=p).result_rows)
     n = len(spec.key)
     by_key = {_key_json(spec, r[:n]): (str(r[n]), str(r[n + 1])) for r in rows}
     out: list[Violation] = []

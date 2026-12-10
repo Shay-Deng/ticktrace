@@ -1,11 +1,11 @@
 {
   "verdict": "PASS",
-  "git_commit": "de2b7635e262b53b9788e2beb67617d384a71809",
+  "git_commit": "b89bf7dad50f8de159e8f8485274407a2ec418ce",
   "git_dirty": true,
   "python": "3.12.16",
   "platform": "macOS-27.2.1-arm64-arm-64bit",
   "machine": "arm64",
-  "generated_at_utc": "2026-12-10T22:25:37+00:00",
+  "generated_at_utc": "2026-12-10T22:28:29+00:00",
   "runs": {
     "okx_mm": {
       "config": "tests/fixtures/bt_okx_mm.yaml",
@@ -41,8 +41,8 @@
         "TAKER": 101
       },
       "elapsed_s": [
-        1.421094,
-        1.400116
+        1.429363,
+        1.434165
       ],
       "checks": {
         "result_sha256_equal": true,
@@ -84,8 +84,8 @@
         "BAR_OPEN": 120
       },
       "elapsed_s": [
-        0.022131,
-        0.024192
+        0.022236,
+        0.022231
       ],
       "checks": {
         "result_sha256_equal": true,

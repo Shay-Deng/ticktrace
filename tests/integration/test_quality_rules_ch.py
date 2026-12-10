@@ -202,3 +202,14 @@ def test_latency_raw_and_corrected(client: Any, inst: str) -> None:
         "SELECT count() FROM latency_daily FINAL WHERE inst_id = {i:String}", parameters={"i": inst}
     ).result_rows[0][0]
     assert n == 1
+
+
+def test_many_violations_fetched_in_chunks(client: Any, inst: str) -> None:
+    # 回归：违规行数超过回表分块大小时（真实数据上曾一次带 10,000 个键，超出 HTTP 表单字段长度上限），
+    # 隔离表仍要写满、检出数仍精确
+    n = 1_500
+    rows = [trade_row(inst, i, px="100" if i % 2 else "200") for i in range(1, n + 1)]
+    insert_trades(client, rows)
+    scope = Scope(DAY, DAY, (inst,))
+    pj = {"group": ["exchange", "inst_id"], "order": ["trade_id"], "price": "price", "threshold": 0.05}
+    assert run_one(client, "price_jump", "trades", pj, scope) == (n, n - 1, n - 1)

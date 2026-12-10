@@ -173,3 +173,30 @@ docker compose -f deploy/docker-compose.yml --profile airflow exec airflow-sched
 - 原始层 `data/raw` 共 163 MB：归档 126 MB，ws 37 MB（采集器启动约 2.5 小时）。
 - ClickHouse：`trades` 247 MiB（1,453 万行），`book_deltas` 30 MiB，`archive_stage` 29 MiB，其余各表都不到 2 MiB。
 - Airflow 镜像 3.2 GB，是官方镜像本身的大小。
+
+## 并行分支合入（2026-12-10）
+
+两个并行分支已合入 `main`，各自的详细记录保留在原文件：
+- M3 的 A 股与质量部分：`docs/progress-m3a.md`（分支 `claude/m3-ashare-quality-c3daa8`）
+- M4 回测与撮合：`docs/progress-m4.md`（分支 `claude/m4-backtest-a92088`）
+
+### 合入方式
+- 先在临时工作副本里依次合并两个分支，解决冲突，跑完全部检查，再把 `main` 快进过去。
+- 冲突有 4 处：`cli.py` 两次，现在注册全部 4 组命令；`tests/test_schema.py`，采用分支的规则（之后的迁移只能建新表，或用 `ADD COLUMN IF NOT EXISTS` 加列）；CI 保留主线的单个作业，最后加上回测确定性检查。
+- 合入后：251 passed，覆盖率 91.8%；`scripts/bt_determinism.py` 输出 PASS，结果哈希与 M4 分支的基线一致。迁移 006 已应用到正式库。
+
+### 合入后在真实数据上发现并修复的问题
+两个分支只用合成数据测试过。在主线回补的真实数据（BTC-USDT 2026-12-08，799,987 笔）上首次运行质量规则时，暴露了两个问题：
+| 问题 | 修复 |
+|---|---|
+| 违规行回表时一次带最多 10,000 个键，超出 ClickHouse HTTP 表单字段的长度上限，规则直接报错 | 按 500 个键分块查询；新增 1,500 行违规的回归测试 |
+| `adj_mismatch` 在范围内没有 A 股数据时，`max()` 返回 NULL，`float(None)` 报错 | 记为 None |
+| `trades_volume_jump` 阈值 500 倍中位数低于 P99，一天检出 20,443 笔（2.6%） | 按实测分布改为 10,000 倍：BTC 检出 238 笔（0.03%），ETH 141 笔（0.04%）；依据写在 `config/quality.yaml` |
+
+修复后，23 条规则在真实数据上全部跑通，BTC 一天约 2.5 秒。输出保存在 `results/m3/quality-real-2026-12-08.txt`。
+
+### 合入后还要做的整合
+- `ashare/rawlog.py` 换成主线的 `raw/store.py`（两边的记录编码、清单字段相同）。
+- 质量演示脚本里临时的 OKX 归档导入，换成主线的 `backfill archive`。
+- 质量检查、延迟日表、A 股任务加进 `ticktrace_daily` DAG，并重建 Airflow 镜像。
+- 在正式库里导入 A 股数据（`ticktrace ashare ingest`）。
