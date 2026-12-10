@@ -48,6 +48,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+    # httpx 每个请求都打 INFO 日志，连续运行时会淹没有用的信息
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     handler: Handler = args.handler
     return handler(args)
 
