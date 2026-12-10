@@ -2,6 +2,40 @@
 # 端口可以用环境变量覆盖，方便多个工作副本并行开发时各自启动一套 ClickHouse。
 name: ${TICKTRACE_COMPOSE_PROJECT:-ticktrace}
 
+# Airflow 各组件共用的配置（design §6.6）：LocalExecutor + PostgreSQL 元数据库，SimpleAuthManager。
+# JWT 密钥必须在各组件间一致，由 make airflow-env 生成到 deploy/.env（不入库）。
+x-airflow: &airflow
+  build:
+    context: ..
+    dockerfile: deploy/airflow/Dockerfile
+    args:
+      GIT_COMMIT: ${TICKTRACE_GIT_COMMIT:-unknown}
+  image: ticktrace-airflow:latest
+  profiles: ["airflow"]
+  user: "50000:0"
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres/airflow
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-}
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/state/passwords.json
+    TICKTRACE_CH_HOST: clickhouse
+    TICKTRACE_CH_PORT: "8123"
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/state:/opt/airflow/state
+    - ../data:/opt/ticktrace/data
+    - ../reports:/opt/ticktrace/reports
+  depends_on: &airflow-deps
+    airflow-postgres:
+      condition: service_healthy
+    clickhouse:
+      condition: service_healthy
+
 services:
   clickhouse:
     image: clickhouse/clickhouse-server:25.8
@@ -75,7 +109,63 @@ services:
       - "127.0.0.1:${TICKTRACE_GRAFANA_PORT:-13000}:3000"
     restart: unless-stopped
 
+  airflow-postgres:
+    image: postgres:16-alpine
+    profiles: ["airflow"]
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # 只做一次：元数据库迁移
+  airflow-init:
+    <<: *airflow
+    command: ["db", "migrate"]
+    restart: "no"
+
+  airflow-apiserver:
+    <<: *airflow
+    command: ["api-server"]
+    ports:
+      - "127.0.0.1:${TICKTRACE_AIRFLOW_PORT:-18080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      <<: *airflow-deps
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow
+    command: ["scheduler"]
+    depends_on:
+      <<: *airflow-deps
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: ["dag-processor"]
+    depends_on:
+      <<: *airflow-deps
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
+  airflow-postgres-data:
   clickhouse-data:
   prometheus-data:
   grafana-data:

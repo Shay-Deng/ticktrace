@@ -13,5 +13,6 @@ coverage.xml
 htmlcov/
 # 部署运行时目录
 /deploy/airflow/logs/
+/deploy/airflow/state/
 /deploy/.env
 .DS_Store

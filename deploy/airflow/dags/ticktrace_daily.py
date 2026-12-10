@@ -1,0 +1,71 @@
+"""每日作业 ticktrace_daily（design §6.6）：每天 10:00（UTC+8）处理前一交易日 D。
+
+对账（含下载归档、实时链路比对、归档补齐）→ 断档复核 → 1 分钟 K 线 → 日报。
+OKX 日归档通常在 T+1 发布，未发布时对账任务失败并按间隔重试，最长等待约 12 小时。
+手动触发时可在参数 day 里指定交易日，留空则取触发时刻（UTC+8）的前一天。
+
+各任务只调用 ticktrace 命令行（装在镜像内独立的虚拟环境，见 deploy/airflow/Dockerfile）。
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+import pendulum
+from airflow.sdk import Param, dag, get_current_context, task
+
+TICKTRACE = os.environ.get("TICKTRACE_BIN", "/opt/ticktrace/venv/bin/ticktrace")
+INSTS = " ".join(os.environ.get("TICKTRACE_TRADE_INSTS", "BTC-USDT,ETH-USDT").split(","))
+REPORT_DIR = "/opt/ticktrace/reports/daily"
+CN = "Asia/Shanghai"
+
+
+@dag(
+    dag_id="ticktrace_daily",
+    schedule="0 10 * * *",
+    start_date=pendulum.datetime(2026, 12, 11, tz=CN),
+    catchup=False,
+    max_active_runs=1,
+    default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
+    params={"day": Param("", type="string", description="交易日（UTC+8）YYYY-MM-DD，留空取前一天")},
+    tags=["ticktrace"],
+)
+def ticktrace_daily() -> None:
+    @task
+    def resolve_day() -> str:
+        ctx = get_current_context()
+        day = str(ctx["params"].get("day") or "").strip()
+        if day:
+            return pendulum.parse(day).date().isoformat()
+        run_after = pendulum.instance(ctx["dag_run"].run_after).in_timezone(CN)
+        return run_after.subtract(days=1).date().isoformat()
+
+    # 归档未发布时下载返回 404，任务失败后每 60 分钟重试一次
+    @task.bash(retries=12, retry_delay=timedelta(minutes=60))
+    def reconcile(day: str) -> str:
+        return f"{TICKTRACE} reconcile --inst {INSTS} --start {day}"
+
+    # 归档补齐后应无断档；有断档时退出码 1，任务失败并告警
+    @task.bash
+    def gaps_scan(day: str) -> str:
+        return f"{TICKTRACE} gaps scan --inst {INSTS} --start {day}"
+
+    @task.bash
+    def candles(day: str) -> str:
+        return f"{TICKTRACE} derive candles --inst {INSTS} --start {day}"
+
+    # 无论前面成败都出日报，日报里如实写出缺了什么
+    @task.bash(trigger_rule="all_done")
+    def daily_report(day: str) -> str:
+        return f"{TICKTRACE} report daily --day {day} --out-dir {REPORT_DIR}"
+
+    day = resolve_day()
+    r = reconcile(day)
+    g = gaps_scan(day)
+    c = candles(day)
+    rep = daily_report(day)
+    r >> g >> c >> rep
+
+
+ticktrace_daily()

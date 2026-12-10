@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -13,9 +14,16 @@ from typing import Any
 
 def git_state() -> dict[str, Any]:
     def run(*args: str) -> str:
-        return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
+        except FileNotFoundError:
+            return ""
 
-    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain"))}
+    commit = run("rev-parse", "HEAD")
+    if not commit:
+        # 容器里没有 .git（如 Airflow 镜像），用构建时写入的版本；dirty 无法判断，记为 None
+        return {"commit": os.environ.get("TICKTRACE_GIT_COMMIT", "unknown"), "dirty": None}
+    return {"commit": commit, "dirty": bool(run("status", "--porcelain"))}
 
 
 def environment() -> dict[str, Any]:

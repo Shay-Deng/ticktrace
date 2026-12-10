@@ -203,15 +203,23 @@ WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──�
 
 ### §6.6 每日调度（Airflow DAG `ticktrace_daily`）
 
-每天 UTC+8 10:00 运行（此时 T−1 的归档通常已经发布）。处理日期 D = 逻辑日期前一天：
+每天 UTC+8 10:00 运行（此时 T−1 的归档通常已经发布）。处理日期 D = 触发时刻（UTC+8）的前一天；手动触发可用参数 `day` 指定。
 
 ```
-download_archive(D) → load_archive(D) → gap_scan_and_fill(D) → optimize(D)
-      → candles(D) → quality_check(D) → reconcile(D) → latency_report(D) → daily_report(D)
-ashare_ingest → ashare_adjust → ashare_quality      （与上面并行）
+resolve_day → reconcile(D) → gaps_scan(D) → candles(D) → daily_report(D)
 ```
 
-执行方式：Airflow 镜像中安装本项目（挂载源码后执行 `pip install -e`），每个任务调用一条 `ticktrace` 命令行；命令行通过网络访问 ClickHouse，通过挂载的 `data/` 目录访问原始层。不用 `docker exec` 调用采集容器，避免调度器依赖 Docker 套接字。每个任务重试 2 次，间隔 5 分钟。
+- `reconcile`（§7.4）包含下载归档、实时链路比对、用归档补齐缺口、OPTIMIZE、最终复核。对账要量的是实时链路自己做到了什么，所以先比对、后补齐，不再单设 `load_archive` 任务。归档未发布时下载返回 404，任务每 60 分钟重试，最多 12 次。
+- `gaps_scan`：归档补齐后复核，仍有断档则任务失败。
+- `daily_report` 的触发规则是 all_done：前面失败也照样出日报，日报里写明缺了哪部分。
+- 质量检查、延迟日表、A 股任务在并行分支合入后加入本 DAG。
+
+部署（实际实现，与最初设想的“挂载源码 `pip install -e`”不同）：
+- 自建镜像 `deploy/airflow/Dockerfile`，基于 `apache/airflow:3.4.0-python3.12`，把本项目用 uv 装进独立的虚拟环境 `/opt/ticktrace/venv`，不与 Airflow 自身依赖混装。镜像里没有 `.git`，构建时把代码版本写入环境变量 `TICKTRACE_GIT_COMMIT`，供日报和结果文件引用。
+- 组件：PostgreSQL 16 元数据库、`airflow db migrate` 初始化、api-server（127.0.0.1:18080）、scheduler、dag-processor。LocalExecutor，SimpleAuthManager。这些设置是 3.4.0 镜像的默认值，已在镜像内用 `airflow config get-value` 核对过。
+- 各组件之间必须共用同一个 JWT 密钥，否则任务无法向 api-server 报告状态。密钥由 `make airflow-env` 生成到不入库的 `deploy/.env`。
+- 任务只调用 `ticktrace` 命令行，通过网络访问 ClickHouse，通过挂载的 `data/` 访问原始层。不用 `docker exec` 调用采集容器，调度器因此不依赖 Docker 套接字。默认重试 2 次，间隔 5 分钟。
+- 原始层清单用 flock 串行化追加。实测在 Docker Desktop 上，flock 在不同容器之间有效，在容器与宿主机进程之间无效。所以采集容器运行期间，会写原始层的命令（下载归档、REST 补档）必须在容器里执行（Airflow 任务满足这一点），不要在宿主机上执行。
 
 ## §7 数据质量
 
@@ -238,9 +246,18 @@ ashare_ingest → ashare_adjust → ashare_quality      （与上面并行）
 - 条数、`sum(size)`、`min/max(trade_id)`；
 - 缺失集合（归档有、库里没有）和多余集合（库里有、归档没有），由 tradeId 集合求差得到，并给出前若干个区间；
 - 字段不一致（同一 tradeId 价格或数量不同）的条数；
-- **回补前完整率**：只看 `source='ws'` 的覆盖率；**最终完整率**：对账时库中的覆盖率。
+- 三个完整率（分母都是归档笔数）：
+  - **仅 ws**：只看 `source='ws'`，衡量实时链路本身；
+  - **ws+REST**：加上采集器断档后用 REST 补回的，衡量实时链路连同自动补档；
+  - **最终**：用归档补齐之后、不分来源的覆盖率。
 
-结果写入 `reconcile_daily`，同时生成 `reports/daily/{D}.md`（Markdown 报告，这个目录的内容会提交进仓库）。
+实现（`ticktrace reconcile`，`src/ticktrace/pipeline/reconcile.py`）的顺序是先比对、后补齐：
+1. 归档下载进原始层，逐行解析写入暂存表 `archive_stage`。重跑时先删除该交易对该日的暂存。只保留交易日（UTC+8）落在 D 内的行，与标准层取数口径一致。
+2. 与 `trades FINAL` 中 ws、rest 来源的行按 tradeId 关联，算出前两个完整率、缺失、多余、字段不一致（价格、数量、方向、交易所时间任一不同），以及缺失区间。区间的求法：连续 tradeId 减去行号后差值相同，按差值分组。最多记录 50 段，另记总段数。
+3. 有缺失时导入归档补齐，然后 OPTIMIZE 该分区，再算最终完整率和条数、成交量、首尾 tradeId。
+4. 判定通过需要同时满足：最终完整率为 1、库中条数等于归档条数、无字段不一致、首尾 tradeId 一致、成交量相等。
+
+结果写入 `reconcile_daily`（每个交易对每天一行，重跑以最后一次为准），同时生成 `reports/daily/{D}.md` 和同名 `.json`（`ticktrace report daily`，这个目录的内容会提交进仓库）。命令默认退出码为 0，对账未通过是数据结论而不是作业失败；加 `--strict` 才在未通过时返回 1。
 
 ## §8 回测与模拟撮合
 

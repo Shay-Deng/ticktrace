@@ -119,3 +119,57 @@ uv run python scripts/collector_report.py --since <开始 UTC> --until <结束 U
 ### 磁盘占用估算（按冒烟运行实测推算）
 - 原始层：订单簿约 2.3 KB/s（约 200 MB/天），成交约 0.13 KB/s（约 11 MB/天）。
 - ClickHouse `book_deltas`：约 3.5 KB/s（约 300 MB/天）。7 天合计约 3.5 GB。
+
+## M3 主线部分：每日对账、日报、1 分钟 K 线、Airflow（2026-12-10）
+
+M3 的另一半（A 股日线与复权、质量规则引擎、隔离表、延迟日表）在并行分支 `claude/m3-ashare-quality-c3daa8` 上开发，合入后在这里补记。
+
+### 做了什么
+- `pipeline/reconcile.py`、`ticktrace reconcile`（design §7.4）：归档写入暂存表 `archive_stage`，与实时链路逐笔比对，算出三个完整率（仅 ws、ws+REST、最终），记录缺失区间、多余、字段不一致；然后用归档补齐，再复核。结果写入 `reconcile_daily`。新增迁移 `010_reconcile.sql`，编号跳过 006～009，留给并行分支。
+- `ops/daily_report.py`、`ticktrace report daily`：生成 `reports/daily/{D}.md` 和同名 `.json`，内容包括对账、当日成交来源、断档与回补、订单簿校验、延迟分位数、连接事件、质量检查。采集窗口统计移到 `ops/window_stats.py`，冒烟报告脚本和日报共用。
+- `pipeline/derive.py`、`ticktrace derive candles`（design §5.3）：按交易日重算 1 分钟 K 线，并核对 K 线里的笔数、成交量与逐笔成交一致。
+- Airflow 3.4.0（design §6.6）：
+  - 自建镜像 `deploy/airflow/Dockerfile`；Compose 的 `airflow` profile 包含 postgres、init、api-server、scheduler、dag-processor。
+  - DAG `deploy/airflow/dags/ticktrace_daily.py`：resolve_day → reconcile → gaps_scan → candles → daily_report。
+  - `make airflow-up` 和 `make airflow-down`。
+- 测试：对账 3 个集成测试（缺口、价格不一致和补齐；全部吻合且可重跑；多一笔判不通过），日报 1 个集成测试加 2 个单元测试，K 线 1 个集成测试。
+
+### 实测结果
+| 项目 | 结果 | 出处 |
+|---|---|---|
+| 对账（2026-12-08，只有归档、没有实时数据的一天，验证整条路径） | BTC-USDT 799,987 笔，用时 4.5 秒；ETH-USDT 346,911 笔，用时 1.9 秒。最终完整率 1.0，条数、成交量、首尾 tradeId 全部一致，判定通过。实时链路完整率为 0，因为当天采集器还没有启动 | `results/m3/reconcile-archive-only-2026-12-08.jsonl` |
+| 1 分钟 K 线（BTC-USDT、ETH-USDT，2026-12-02～08） | 14 个交易对日，每天 1,440 根；K 线笔数、成交量与逐笔成交全部一致 | 命令 `uv run ticktrace derive candles --inst BTC-USDT ETH-USDT --start 2026-12-02 --end 2026-12-08` |
+| Airflow 手动运行 `ticktrace_daily`（day=2026-12-08） | 5 个任务全部成功，整次运行 12 秒 | `reports/daily/2026-12-08.md`（由这次运行生成） |
+| 单元和集成测试 | 72 passed，覆盖率 85% | `make check` |
+
+实时链路的完整率（仅 ws、ws+REST）要等归档发布后才能算。第一个有实时数据的交易日是 2026-12-11（UTC+8），归档预计 12-12 发布，由每日作业自动对账。这一天开头缺了 00:00～01:55（UTC+8），因为采集器在 01:58 才启动。
+
+### 和设计的偏离及原因
+| 偏离 | 原因 |
+|---|---|
+| DAG 没有单独的 load_archive、optimize 任务，都并入 reconcile | 对账要先量实时链路，再用归档补齐，放在一个任务里才能保证这个顺序 |
+| Airflow 镜像把项目装进独立虚拟环境，而不是挂载源码后 `pip install -e` | 避免与 Airflow 自身依赖冲突；镜像内容与构建时的代码版本一一对应 |
+| `reconcile_daily` 没有加“阶段”列，三个口径记在同一行 | 一次对账一行，日报查询最简单 |
+| 质量检查、延迟日表、A 股任务暂未进入 DAG | 这些命令在并行分支上，合入后再加 |
+
+### 自定的待决定项
+- `archive_stage` 不清理旧数据，目前约 29 MiB。可以考虑加 30 天的 TTL。
+- 采集容器运行期间，会写原始层的命令（下载归档、REST 补档）不要在宿主机上执行。原因：实测 flock 在容器之间有效，在容器与宿主机之间无效（design §6.6）。
+- Airflow 界面在 127.0.0.1:18080，用户名 admin，密码由 SimpleAuthManager 生成在 `deploy/airflow/state/passwords.json`（不入库）。
+
+### 验收命令与预期输出
+```bash
+make up && make check                                    # 72 passed，覆盖率 ≥ 80%
+uv run ticktrace reconcile --inst BTC-USDT ETH-USDT --start 2026-12-08   # 两行 JSON，"completeness": 1.0, "passed": true
+uv run ticktrace derive candles --inst BTC-USDT --start 2026-12-08       # "candles": 1440, "consistent": true
+make airflow-up                                          # api-server、scheduler、dag-processor 全部 healthy 或 Up
+docker compose -f deploy/docker-compose.yml --profile airflow exec airflow-scheduler \
+  airflow dags trigger ticktrace_daily --conf '{"day": "2026-12-08"}'
+docker compose -f deploy/docker-compose.yml --profile airflow exec airflow-scheduler \
+  airflow dags list-runs ticktrace_daily                 # 状态 success，reports/daily/2026-12-08.md 被重新生成
+```
+
+### 磁盘占用（2026-12-10 20:30 UTC）
+- 原始层 `data/raw` 共 163 MB：归档 126 MB，ws 37 MB（采集器启动约 2.5 小时）。
+- ClickHouse：`trades` 247 MiB（1,453 万行），`book_deltas` 30 MiB，`archive_stage` 29 MiB，其余各表都不到 2 MiB。
+- Airflow 镜像 3.2 GB，是官方镜像本身的大小。
