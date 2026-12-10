@@ -1,0 +1,31 @@
+# 加密货币做市示例的回归配置（design §8.2）。数据路径相对于本文件。
+name: okx_mm
+kind: crypto
+data:
+  files: [okx_btcusdt_sample.jsonl.gz]
+  insts: [BTC-USDT]
+engine:
+  # 订单延迟 10ms
+  order_latency_ns: 10000000
+  # 每秒采样一次净值
+  equity_interval_ns: 1000000000
+account:
+  cash: "100000"
+  positions:
+    BTC-USDT: "0.02"
+matcher:
+  # OKX 现货一级费率：maker 0.08%，taker 0.10%
+  maker_fee_bps: "8"
+  taker_fee_bps: "10"
+  slippage_bps: "1"
+  tick_size: "0.1"
+  min_size: "0.00001"
+strategy:
+  name: market_maker
+  params:
+    inst: BTC-USDT
+    size: "0.001"
+    target: "0.02"
+    max_deviation: "0.005"
+    hedge_threshold: "0.003"
+    requote_ns: 500000000

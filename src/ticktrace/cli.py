@@ -37,7 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _registrars() -> list[Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None]]:
     """各模块的子命令注册函数。新增模块时在这里追加。"""
-    return []
+    from ticktrace.backtest.cli import register as register_backtest
+
+    return [register_backtest]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -1,0 +1,16 @@
+{
+  "okx_mm": {
+    "config": "tests/fixtures/bt_okx_mm.yaml",
+    "result_sha256": "df98be56db97562e34c6257660dfb5aac37fd0e2a9f63c1cfb39aa72798c591f",
+    "events_sha256": "2210385cd5d74d70b7cbb370dac2f76814b64c02fdaf913fcdf7fe58b175fd51",
+    "events_total": 12883,
+    "fills": 722
+  },
+  "ashare_ma": {
+    "config": "tests/fixtures/bt_ashare_ma.yaml",
+    "result_sha256": "122eebccc98fcfe8a14229037e8d0bdc0e4462507de26def7cf6e1f59fe4d5c4",
+    "events_sha256": "1fa5ea07c7f8ccd836a389ccfa796c6195bb48e7e06f9218aa6a69e0f4c1fc17",
+    "events_total": 2547,
+    "fills": 120
+  }
+}
