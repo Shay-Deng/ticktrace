@@ -1,0 +1,91 @@
+{
+ "generated_at": "2026-12-10T20:21:12+00:00",
+ "commit": "ba54484395af09de81ddef5335cace8b4e4a3de2",
+ "day": "2026-12-08",
+ "window_utc": [
+  "2026-12-07T16:00:00+00:00",
+  "2026-12-08T15:59:59.999000+00:00"
+ ],
+ "reconcile": [
+  {
+   "inst_id": "BTC-USDT",
+   "archive_count": 799987,
+   "db_count": 799987,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "12552.86712693",
+   "db_volume": "12552.86712693",
+   "archive_first": 1102735055,
+   "archive_last": 1103535041,
+   "db_first": 1102735055,
+   "db_last": 1103535041,
+   "missing": 799987,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[1102735055, 1103535041]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-10 20:19:59.747000"
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "archive_count": 346911,
+   "db_count": 346911,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "106813.777165",
+   "db_volume": "106813.777165",
+   "archive_first": 904666564,
+   "archive_last": 905013474,
+   "db_first": 904666564,
+   "db_last": 905013474,
+   "missing": 346911,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[904666564, 905013474]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-10 20:20:01.634000"
+  }
+ ],
+ "trades_by_day": [
+  {
+   "inst_id": "BTC-USDT",
+   "source": "archive",
+   "rows": 799987
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "source": "archive",
+   "rows": 346911
+  }
+ ],
+ "quality": [],
+ "window": {
+  "window": {
+   "since": "2026-12-07T16:00:00+00:00",
+   "until": "2026-12-08T15:59:59.999000+00:00"
+  },
+  "trades_by_source": {},
+  "gaps": [],
+  "book_checks": [],
+  "book_resyncs": {},
+  "clock_offset": {
+   "avg_offset_ms": 0.0,
+   "min_rtt_ms": 0.0,
+   "samples": 0
+  },
+  "latency_ms": [],
+  "connection_events": {},
+  "recovery_ms": {
+   "count": 0,
+   "p50": NaN,
+   "p99": NaN,
+   "max": 0.0
+  }
+ }
+}

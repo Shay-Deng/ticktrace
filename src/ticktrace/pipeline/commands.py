@@ -125,6 +125,15 @@ def _reconcile(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _report_daily(args: argparse.Namespace) -> int:
+    from ticktrace.ops.daily_report import write_report
+    from ticktrace.store.clickhouse import connect
+
+    client = connect(load().clickhouse)
+    print(write_report(client, date.fromisoformat(args.day), Path(args.out_dir)))
+    return 0
+
+
 def _add_range(p: argparse.ArgumentParser) -> None:
     p.add_argument("--inst", nargs="+", required=True, help="交易对，如 BTC-USDT")
     p.add_argument("--start", required=True, help="起始交易日（UTC+8），YYYY-MM-DD")
@@ -165,3 +174,9 @@ def register(sub: Any) -> None:
     _add_range(p)
     p.add_argument("--no-fill", action="store_true", help="只比对，不用归档补齐")
     p.set_defaults(handler=_reconcile)
+
+    rep = sub.add_parser("report", help="报告").add_subparsers(dest="sub", required=True)
+    p = rep.add_parser("daily", help="生成某交易日的日报（reports/daily/日期.md 与 .json）")
+    p.add_argument("--day", required=True, help="交易日（UTC+8），YYYY-MM-DD")
+    p.add_argument("--out-dir", default="reports/daily")
+    p.set_defaults(handler=_report_daily)

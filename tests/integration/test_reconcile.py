@@ -102,3 +102,18 @@ def test_reconcile_extra_live_trade_fails(client: Any, tmp_path: Path) -> None:
     assert (r.extra, r.missing, r.db_count) == (1, 0, 21)
     assert r.completeness == 1.0
     assert not r.passed
+
+
+def test_daily_report_renders_reconcile(client: Any, tmp_path: Path) -> None:
+    from ticktrace.ops.daily_report import write_report
+
+    raw = _archive(tmp_path, 30)
+    _insert(client, [_live(t, Source.WS) for t in range(1000, 1030) if t not in {1005, 1006, 1020}])
+    reconcile_day(client, raw, INST, DAY)
+    md = write_report(client, DAY, tmp_path / "reports")
+    text = md.read_text(encoding="utf-8")
+    assert f"# TickTrace 日报 {DAY}" in text
+    assert "| TEST-USDT | 30 | 90.0000% | 90.0000% | 100.0000% | 3 | 0 | 0 | 是 | 是 | 通过 |" in text
+    assert "- TEST-USDT：1005–1006, 1020" in text
+    doc = json.loads(md.with_suffix(".json").read_text(encoding="utf-8"))
+    assert doc["reconcile"][0]["missing"] == 3
