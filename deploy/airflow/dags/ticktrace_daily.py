@@ -1,6 +1,7 @@
 """每日作业 ticktrace_daily（design §6.6）：每天 10:00（UTC+8）处理前一交易日 D。
 
-对账（含下载归档、实时链路比对、归档补齐）→ 断档复核 → 1 分钟 K 线 → 日报。
+对账（含下载归档、实时链路比对、归档补齐）→ 断档复核 → 1 分钟 K 线 ┐
+A 股增量拉取 → 复权计算与交叉验证（与上面并行）                     ┴→ 质量规则 → 延迟分位数 → 日报。
 OKX 日归档通常在 T+1 发布，未发布时对账任务失败并按间隔重试，最长等待约 12 小时。
 手动触发时可在参数 day 里指定交易日，留空则取触发时刻（UTC+8）的前一天。
 
@@ -55,17 +56,34 @@ def ticktrace_daily() -> None:
     def candles(day: str) -> str:
         return f"{TICKTRACE} derive candles --inst {INSTS} --start {day}"
 
+    # baostock 增量拉取：原始响应先写原始层，再入库
+    @task.bash(retries=3, retry_delay=timedelta(minutes=30))
+    def ashare_ingest() -> str:
+        return f"{TICKTRACE} ashare ingest"
+
+    @task.bash
+    def ashare_adjust() -> str:
+        return f"{TICKTRACE} ashare adjust"
+
+    # 规则不通过是数据结论，写进 dq_results 和隔离表，任务本身不失败；上游失败时也照样检查已有数据
+    @task.bash(trigger_rule="all_done")
+    def quality(day: str) -> str:
+        return f"{TICKTRACE} quality run --date {day}"
+
+    @task.bash(trigger_rule="all_done")
+    def latency(day: str) -> str:
+        return f"{TICKTRACE} quality latency --date {day}"
+
     # 无论前面成败都出日报，日报里如实写出缺了什么
     @task.bash(trigger_rule="all_done")
     def daily_report(day: str) -> str:
         return f"{TICKTRACE} report daily --day {day} --out-dir {REPORT_DIR}"
 
     day = resolve_day()
-    r = reconcile(day)
-    g = gaps_scan(day)
-    c = candles(day)
-    rep = daily_report(day)
-    r >> g >> c >> rep
+    q = quality(day)
+    reconcile(day) >> gaps_scan(day) >> candles(day) >> q
+    ashare_ingest() >> ashare_adjust() >> q
+    q >> latency(day) >> daily_report(day)
 
 
 ticktrace_daily()
