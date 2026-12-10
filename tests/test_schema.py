@@ -36,8 +36,9 @@ def test_schema_files_sorted_and_complete() -> None:
     created = set()
     for _, sql in files:
         for stmt in split_statements(sql):
+            # 后续迁移只允许建新表或幂等地加列（006 起）
             if stmt.startswith("ALTER TABLE "):
-                assert " IF NOT EXISTS " in stmt
+                assert " ADD COLUMN IF NOT EXISTS " in stmt
                 continue
             assert stmt.startswith("CREATE TABLE IF NOT EXISTS ")
             created.add(stmt.split()[5])

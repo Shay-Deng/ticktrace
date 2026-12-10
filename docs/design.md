@@ -199,7 +199,14 @@ WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──�
 
 ### §6.5 A 股（`ticktrace ashare ingest`）
 
-股票池：上证 50 中的 10 只（列表写在配置文件里），区间 2020-01-01 起，增量拉取。原始响应写入原始层，然后入 `ashare_daily` 和 `ashare_adj_factor`，再计算 `ashare_daily_adj`。
+股票池：上证 50 中的 10 只（列表写在 `config/ashare.yaml`，含送转股的隆基绿能、恒瑞医药、药明康德和配股的中信证券），区间 2020-01-01 起，增量拉取。原始响应写入原始层，然后入 `ashare_daily` 和 `ashare_adj_factor`，再计算 `ashare_daily_adj`。实现：`src/ticktrace/ashare/`（M3 实现后补充，以下各条是实现时确定的细节）。
+
+- **拉取**：每个代码先全量拉复权因子（`start_date=1990-01-01`，因子表只有几十行）；日线按“已入库最大日期 + 1”起增量拉取三种复权标志。因子与库中不同（出现新除权日）时，该代码的日线从股票池起始日整段重拉。每次查询失败按 1、2、4 秒退避重试最多 3 次并重新登录，请求数、重试数、失败数写进命令输出；单个代码失败不影响其他代码。
+- **原始层**：`data/raw/baostock/{k_daily|adj_factor}/{YYYY-MM-DD}/{start_ns}.jsonl.gz`。baostock 的报文是库内部的分页协议，拿不到逐字节原文，所以每个返回行记一条记录，`m` 是“字段名 → 返回字符串”的 JSON 对象（字符串原样不改），`q` 是请求参数。一次拉取写两个段，封存后再从段中读回入库（先写后处理）。A 股的写入器是 `ashare/rawlog.py` 的窄接口，记录编码和清单字段与主线 `raw/` 相同，合并时替换。
+- **批次与版本**：一个代码在一个段内的连续记录是一个批次，`batch_id = sha256(raw_file:起始偏移:结束偏移)[:16]`，提交后写 `ingest_batches`，再次导入跳过。`ashare_daily` 一行的 `raw_offset` 指向不复权记录；厂商前/后复权收盘价来自同段同日期的另两条记录。
+- **偏离 §5.4**：A 股表的 `ver = 1×10^15 + recv_ms`，即**同来源最新收到的优先**，与 `core.row_version`（最早收到的优先）方向相反。原因：每出现一个新的除权日，全部历史的前复权因子和厂商前复权价都会整体改变（实测 sh.603259 在 2026-09-04 除权后前复权因子全部重算），保留最早的一份会让前复权结果过期。`ver` 仍完全由原始层中的 `recv_ns` 决定，重复导入和从原始层重建结果不变。
+- **入库时的结构检查**（§7.1）：缺字段 → `missing_column`；空串或无法解析 → `null_value`；价格超过 8 位小数、厂商复权价超过 10 位小数、成交量不是整数 → `precision_loss`。不合格行写 `dq_quarantine`（`rule = ingest.<种类>`，`run_id = ingest-<batch_id>`），不进标准层；每批每种检查写一行 `dq_results`。**停牌日**（`tradestatus=0`）baostock 的成交量、成交额是空串，实测 17 行（sh.600030 2022-01 配股停牌 6 天、sh.600900 2021-11～12 及 2022-10-26 共 11 天），含义是没有成交，按 0 入库；交易日的空值仍然隔离。
+- **重建**：`ticktrace ashare reload --rebuild` 清空两张 A 股标准层表和 baostock 批次记录，从原始层全部段重新导入（G4）。
 
 ### §6.6 每日调度（Airflow DAG `ticktrace_daily`）
 
@@ -231,13 +238,28 @@ resolve_day → reconcile(D) → gaps_scan(D) → candles(D) → daily_report(D)
 - **不合格数据不删除**：违规行以 JSON 原样写入 `dq_quarantine(run_id, rule, severity, table, batch_id, row_key, row_json, reason, checked_at)`。每次运行、每条规则写一行 `dq_results(run_id, rule, table, scope, checked_rows, failed_rows, passed, duration_ms, started_at)`。
 - 质量检查分两个层次：入库时只校验结构（缺列、空值、精度），失败的行写入隔离表、不进标准层；入库后的规则对整日数据批量运行，只记录结果和隔离，不修改标准层。
 
+M3 实现（`src/ticktrace/quality/`，`config/quality.yaml`）补充的细节：
+
+- **范围**：`ticktrace quality run --date D` 或 `--from D1 --to D2`，可加 `--entities` 只看部分交易对或代码、`--rules` 只跑指定规则。交易日加密货币按 UTC+8，A 股按 `trade_date`。除 `duplicate_key` 读物理行外，所有规则读 `FINAL`。
+- **SQL 规则**：`missing_column`（对 `system.columns`）、`null_value`、`duplicate_key`、`crossed_book`、`adj_factor_missing`、`adj_mismatch`、`precision_loss`。**顺序类规则**按 (分组, 顺序键) 流式读取需要的列，在 Python 中逐行计算，再按违规行的键回表取整行 JSON：`ts_disorder`、`seq_gap`、`price_jump`、`volume_jump`（与本节原文相比多了两条跳变规则，原因是它们需要上一行或滚动窗口的状态）。参数 `lookback_days` 让这类规则读范围开始前若干天作为前序状态，这些行不计入结果。
+- **`null_value` 的定义**：Nullable 列为 NULL；非 Nullable 列等于类型默认值（0、空串、1970-01-01）。ClickHouse 非 Nullable 列存不了 NULL，上游缺值写入后就是默认值。成交量可以合法为 0（停牌），不放进这条规则。
+- **`adj_factor_missing` 的定义**：①当日没有除权日 ≤ 当日的因子；②除权：当日 `preclose`（交易所给的除权参考价）≠ 上一交易日收盘价，但 (上一交易日, 当日] 内没有任何因子。比 qlib `check_data_health.py` 的“价格跳变且无因子”更精确：不依赖跳变阈值，小额现金分红也能检查。
+- **`precision_loss`**：入库时见上（§6.5）；入库后检查衍生表，`ashare_daily_adj` 每个复权价必须等于 `Decimal128(不复权价) × Decimal128(因子)` 的精确乘积。
+- **`adj_mismatch`**：用 Decimal 精确比较 `|ours − vendor| > 1e-6 × |vendor|`；最大相对误差用 Float64 计算后写入 `dq_results.detail`。厂商价为 NULL 的行不比较，个数写入 detail。
+- **计数口径**：`failed_rows` 是精确的违规行数；`seq_gap` 的违规行是断档后的第一行，缺失编号总数在 detail 的 `missing_ids`；`duplicate_key` 的违规数是 `count() − uniqExact(key)`，每个多余的物理副本写一行隔离表（保留版本最大的那份，与 FINAL 一致）。每条规则写入隔离表最多 `--max-quarantine`（默认 10,000）行，截断时 detail 注明 `quarantine_truncated`。
+- **新增列**（迁移 `006_quality_detail.sql`，只加列）：`dq_results.detail`（JSON 指标）。
+
 ### §7.2 复权（衍生层）
 
 `adj_close_hfq = close × backAdjustFactor(t)`，`adj_close_qfq = close × foreAdjustFactor(t)`，其中 `factor(t)` 取 `ex_date ≤ t` 的最近一个因子；没有可用因子时取 1，同时触发 `adj_factor_missing`。计算结果与厂商复权价比较，相对误差超过 1e-6 的计入 `adj_mismatch`。
 
+M3 实现（`ashare/adjust.py`，`ticktrace ashare adjust`）：开高低收四个价格都乘因子，Python `Decimal` 精确计算后存 `Decimal(24, 10)`；乘积超过 10 位小数时四舍六入五成双并计数（实测价格 4 位、因子 6 位小数，乘积正好 10 位，舍入 0 次）。同一天有多条除权记录时取排在最后的一条。每次整表重算（`ReplacingMergeTree(built_at)` 保留最新），自然处理前复权因子的整体变化。命令输出前复权、后复权各自的比较行数、不一致行数、最大相对误差（精确 Decimal）。
+
 ### §7.3 采集延迟
 
 `latency = recv_ts − exch_ts`，只统计 `source='ws'` 的数据。按交易对、交易日、小时计算 P50、P90、P99、P999、最大值（`quantilesExact`），同时给出减去时钟偏差后的校正值。
+
+M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交易日和小时都按 UTC+8。`quantilesExact` 不插值，取排序后下标 ⌊n·q⌋ 的样本（1..100 的 P50 是 51）。`clock_offsets.offset_ms` 约定为“交易所时钟 − 本机时钟”（与主线指标 `ticktrace_clock_offset_ms` 的说明一致）；每笔成交用 ASOF JOIN 取 recv_ts 之前最近的一次样本，**校正后延迟 = 延迟 + offset_ms**（原文“减去时钟偏差”的符号取决于偏差的定义，这里按上述约定写成加）。没有更早样本的成交不参与校正值。迁移 006 给 `latency_daily` 加了 `offset_samples`（参与校正的笔数）和 `p50_corr_ms … max_corr_ms`（无样本时为 NULL）；`offset_ms` 是参与校正的样本偏差的平均值。
 
 ### §7.4 每日对账（G2）
 
