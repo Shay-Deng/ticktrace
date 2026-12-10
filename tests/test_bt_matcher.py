@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.backtest_helpers import INST, BookSim, bar, book_msg, order, snapshot, trade
 from ticktrace.backtest.account import Account
 from ticktrace.backtest.events import BarEvent, BookEvent, TradeEvent
 from ticktrace.backtest.matcher import CryptoMatcherConfig, Matcher
@@ -18,7 +19,6 @@ from ticktrace.backtest.orders import (
 )
 from ticktrace.backtest.units import BPS_DEN
 from ticktrace.core import Side, to_scaled
-from tests.backtest_helpers import INST, BookSim, bar, book_msg, order, snapshot, trade
 
 BUY, SELL = Side.BUY, Side.SELL
 
@@ -43,7 +43,8 @@ def test_taker_stops_at_limit_and_rests_remainder() -> None:
     sim = BookSim()
     o = sim.new(order(1, BUY, 10, 101))
     assert [(f.px, f.sz) for f in fills(sim)] == [(101, 2)]
-    assert o.status is OrderStatus.OPEN and o.remaining == 8
+    assert o.status is OrderStatus.OPEN
+    assert o.remaining == 8
     # 买方 101 价位行情里没有挂单，排在最前
     assert o.queue_ahead == 0
 
@@ -59,9 +60,11 @@ def test_ioc_remainder_cancelled() -> None:
     sim = BookSim()
     o = sim.new(order(1, BUY, 4, 101, TimeInForce.IOC))
     notices = sim.m.drain()
-    assert isinstance(notices[0], Fill) and notices[0].sz == 2
+    assert isinstance(notices[0], Fill)
+    assert notices[0].sz == 2
     assert notices[1] == OrderUpdate(sim.now, 1, OrderStatus.CANCELLED, Reason.IOC_REMAINDER.value)
-    assert o.status is OrderStatus.CANCELLED and o.filled == 2
+    assert o.status is OrderStatus.CANCELLED
+    assert o.filled == 2
 
 
 def test_taken_liquidity_not_reused_until_level_updates() -> None:
@@ -69,7 +72,8 @@ def test_taken_liquidity_not_reused_until_level_updates() -> None:
     sim.new(order(1, BUY, 2, 101, TimeInForce.IOC))
     assert sum(f.sz for f in fills(sim)) == 2
     o2 = sim.new(order(2, BUY, 2, 101, TimeInForce.IOC))
-    assert fills(sim) == [] and o2.reason == Reason.IOC_REMAINDER.value
+    assert fills(sim) == []
+    assert o2.reason == Reason.IOC_REMAINDER.value
     # 该价位有新推送后，吃掉的量记录清除
     sim.update(asks=[(101, 2)])
     sim.new(order(3, BUY, 2, 101, TimeInForce.IOC))
@@ -105,11 +109,13 @@ def test_queue_position_and_partial_queue_fill() -> None:
     o = sim.new(order(1, BUY, 3, 100))
     assert o.queue_ahead == 5
     sim.trade(100, 4, SELL)
-    assert fills(sim) == [] and o.queue_ahead == 1
+    assert fills(sim) == []
+    assert o.queue_ahead == 1
     sim.trade(100, 3, SELL)
     fs = fills(sim)
     assert [(f.px, f.sz, f.reason) for f in fs] == [(100, 2, FillReason.QUEUE)]
-    assert o.queue_ahead == 0 and o.remaining == 1
+    assert o.queue_ahead == 0
+    assert o.remaining == 1
     # 主动买方向的成交不消耗买方排队
     sim.trade(100, 10, BUY)
     assert fills(sim) == []
@@ -175,7 +181,8 @@ def test_book_cross_ignores_liquidity_we_already_took() -> None:
     sim = BookSim(bids=[(99, 3)], asks=[(101, 2), (102, 7)])
     # 吃光 101 后剩余在 101 挂买单；101 的卖单是我方吃过的量，不能再触发盘口穿过
     o = sim.new(order(1, BUY, 5, 101))
-    assert sum(f.sz for f in fills(sim)) == 2 and o.remaining == 3
+    assert sum(f.sz for f in fills(sim)) == 2
+    assert o.remaining == 3
     sim.update(bids=[(98, 1)])
     assert fills(sim) == []
     assert o.status is OrderStatus.OPEN
@@ -204,7 +211,8 @@ def test_price_priority_in_one_trade() -> None:
     sim.trade(99, 100, SELL)
     fs = fills(sim)
     assert [(f.order_id, f.reason) for f in fs] == [(2, FillReason.CROSSED), (1, FillReason.QUEUE)]
-    assert high.status is OrderStatus.FILLED and low.status is OrderStatus.FILLED
+    assert high.status is OrderStatus.FILLED
+    assert low.status is OrderStatus.FILLED
 
 
 def test_cancel_releases_reservation_and_keeps_fills() -> None:
@@ -216,18 +224,21 @@ def test_cancel_releases_reservation_and_keeps_fills() -> None:
     sim.m.on_cancel(o, sim.tick())
     notices = sim.m.drain()
     assert notices[-1] == OrderUpdate(sim.now, 1, OrderStatus.CANCELLED, Reason.USER_CANCEL.value)
-    assert o.status is OrderStatus.CANCELLED and o.filled == 1
+    assert o.status is OrderStatus.CANCELLED
+    assert o.filled == 1
     assert sim.account.available_cash() == sim.account.cash == 10_000 - 100
     # 已终结的订单再撤无效
     sim.m.on_cancel(o, sim.tick())
-    assert sim.m.cancel_ignored == 1 and sim.m.drain() == []
+    assert sim.m.cancel_ignored == 1
+    assert sim.m.drain() == []
 
 
 def test_sell_reservation_blocks_double_selling() -> None:
     sim = BookSim(pos=5)
     sim.new(order(1, SELL, 4, 105))
     o2 = sim.new(order(2, SELL, 2, 105))
-    assert o2.status is OrderStatus.REJECTED and o2.reason == Reason.INSUFFICIENT_POSITION.value
+    assert o2.status is OrderStatus.REJECTED
+    assert o2.reason == Reason.INSUFFICIENT_POSITION.value
 
 
 @pytest.mark.parametrize(
@@ -265,7 +276,8 @@ def test_book_not_synced_rejects_and_freezes_queue() -> None:
     assert o2.queue_ahead == 5
     # seqId 断链：订单簿不同步，挂单的排队量不再更新
     m.on_market(BookEvent(4, book_msg(12, 11, bids=[(100, 1)])), 4)
-    assert not m.book(INST).synced and o2.queue_ahead == 5
+    assert not m.book(INST).synced
+    assert o2.queue_ahead == 5
     assert m.book_status == {"ok": 1, "seq_gap": 1}
 
 
@@ -281,7 +293,8 @@ def test_fees_ceil_once() -> None:
     sim.new(order(2, SELL, 1000, 4758090000000))
     sim.trade(4758090000000, 10**9, BUY)
     f2 = fills(sim)[0]
-    assert f2.liquidity == "maker" and f2.fee == -(-4758090000000 * 1000 * to_scaled("8") // BPS_DEN)
+    assert f2.liquidity == "maker"
+    assert f2.fee == -(-4758090000000 * 1000 * to_scaled("8") // BPS_DEN)
 
 
 def test_mark_price_mid_or_last_trade() -> None:

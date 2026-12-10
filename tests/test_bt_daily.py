@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
+from tests.backtest_helpers import bar, order, trade
 from ticktrace.backtest.account import Account
 from ticktrace.backtest.daily import CENT, LOT, DailyMatcher, DailyMatcherConfig, limit_pct, limit_prices
 from ticktrace.backtest.events import BarEvent, TradeEvent
 from ticktrace.backtest.orders import Fill, FillReason, Order, OrderStatus, OrderUpdate, Reason
 from ticktrace.core import CASH_SCALE, SCALE, DailyBar, Side, to_scaled
-from tests.backtest_helpers import bar, order, trade
 
 BUY, SELL = Side.BUY, Side.SELL
 CODE = "sh.600000"
@@ -77,14 +77,16 @@ def test_next_open_fill() -> None:
     s = Sim()
     s.bar(bar(CODE, "2024-01-02", yuan("10.00")))
     o = s.new(order(1, BUY, shares(1000), None, inst=CODE))
-    assert s.notices() == [] and o.status is OrderStatus.OPEN
+    assert s.notices() == []
+    assert o.status.value == "open"
     s.bar(bar(CODE, "2024-01-03", yuan("10.10"), close=yuan("10.50")))
     [f] = s.notices()
     assert isinstance(f, Fill)
     assert (f.px, f.sz, f.reason, f.liquidity) == (yuan("10.10"), shares(1000), FillReason.BAR_OPEN, "taker")
     assert o.status is OrderStatus.FILLED
     assert s.account.position(CODE) == shares(1000)
-    assert s.m.mark_price(CODE) == yuan("10.50") and s.m.mark_price("x") is None
+    assert s.m.mark_price(CODE) == yuan("10.50")
+    assert s.m.mark_price("x") is None
 
 
 def test_close_mode_same_bar_and_waits_otherwise() -> None:
@@ -92,14 +94,17 @@ def test_close_mode_same_bar_and_waits_otherwise() -> None:
     s.bar(bar(CODE, "2024-01-02", yuan("10.00"), close=yuan("10.20")))
     s.new(order(1, BUY, shares(100), None, inst=CODE))
     [f] = s.notices()
-    assert isinstance(f, Fill) and (f.px, f.reason) == (yuan("10.20"), FillReason.BAR_CLOSE)
+    assert isinstance(f, Fill)
+    assert (f.px, f.reason) == (yuan("10.20"), FillReason.BAR_CLOSE)
     # 晚于当日日线到达的订单等下一根日线的收盘价
     s.ts += 1
     o2 = s.new(order(2, BUY, shares(100), None, inst=CODE))
-    assert s.notices() == [] and o2.status is OrderStatus.OPEN
+    assert s.notices() == []
+    assert o2.status is OrderStatus.OPEN
     s.bar(bar(CODE, "2024-01-03", yuan("10.00"), close=yuan("10.30")))
     [f2] = s.notices()
-    assert isinstance(f2, Fill) and f2.px == yuan("10.30")
+    assert isinstance(f2, Fill)
+    assert f2.px == yuan("10.30")
 
 
 def test_price_field_validated() -> None:
@@ -123,13 +128,15 @@ def test_limit_up_blocks_buy_limit_down_blocks_sell() -> None:
     s.bar(bar(CODE, "2024-01-03", yuan("11.00"), preclose=yuan("10.00")))
     n = s.notices()
     assert n[0] == OrderUpdate(1, 1, OrderStatus.CANCELLED, Reason.LIMIT_UP.value)
-    assert isinstance(n[1], Fill) and n[1].side is SELL
+    assert isinstance(n[1], Fill)
+    assert n[1].side is SELL
     s.new(order(3, SELL, shares(100), None, inst=CODE))
     s.new(order(4, BUY, shares(100), None, inst=CODE))
     s.bar(bar(CODE, "2024-01-04", yuan("9.90"), preclose=yuan("11.00")))
     n = s.notices()
     assert n[0] == OrderUpdate(2, 3, OrderStatus.CANCELLED, Reason.LIMIT_DOWN.value)
-    assert isinstance(n[1], Fill) and n[1].side is BUY
+    assert isinstance(n[1], Fill)
+    assert n[1].side is BUY
 
 
 def test_st_limit_uses_five_percent() -> None:
@@ -146,7 +153,8 @@ def test_volume_limit_rounds_down_to_lot() -> None:
     # 1000 股 × 25% = 250 → 向下取整到 200 股
     s.bar(bar(CODE, "2024-01-03", yuan("10.00"), volume=1000))
     n = s.notices()
-    assert isinstance(n[0], Fill) and n[0].sz == shares(200)
+    assert isinstance(n[0], Fill)
+    assert n[0].sz == shares(200)
     assert n[1] == OrderUpdate(1, 1, OrderStatus.CANCELLED, Reason.VOLUME_LIMIT.value)
     assert o.filled == shares(200)
     # 上限为 0 时整单撤销
@@ -160,7 +168,8 @@ def test_volume_limit_disabled() -> None:
     s.new(order(1, BUY, shares(500), None, inst=CODE))
     s.bar(bar(CODE, "2024-01-03", yuan("10.00"), volume=100))
     [f] = s.notices()
-    assert isinstance(f, Fill) and f.sz == shares(500)
+    assert isinstance(f, Fill)
+    assert f.sz == shares(500)
 
 
 def test_t_plus_one() -> None:
@@ -174,7 +183,8 @@ def test_t_plus_one() -> None:
     s.bar(bar(CODE, "2024-01-03", yuan("10.00")))
     s.new(order(3, SELL, shares(300), None, inst=CODE))
     [f] = s.notices()
-    assert isinstance(f, Fill) and f.sz == shares(300)
+    assert isinstance(f, Fill)
+    assert f.sz == shares(300)
     assert s.account.position(CODE) == 0
 
 
@@ -188,7 +198,8 @@ def test_sell_without_position_and_odd_lot_close() -> None:
     s.new(order(2, SELL, shares(150), None, inst=CODE))
     s.bar(bar(CODE, "2024-01-04", yuan("10.00")))
     [f] = s.notices()
-    assert isinstance(f, Fill) and f.sz == shares(150)
+    assert isinstance(f, Fill)
+    assert f.sz == shares(150)
 
 
 def test_partial_position_sell() -> None:
@@ -197,7 +208,8 @@ def test_partial_position_sell() -> None:
     o = s.new(order(1, SELL, shares(300), None, inst=CODE))
     s.bar(bar(CODE, "2024-01-03", yuan("10.00")))
     n = s.notices()
-    assert isinstance(n[0], Fill) and n[0].sz == shares(100)
+    assert isinstance(n[0], Fill)
+    assert n[0].sz == shares(100)
     assert n[1] == OrderUpdate(1, 1, OrderStatus.CANCELLED, Reason.INSUFFICIENT_POSITION.value)
     assert o.filled == shares(100)
 
@@ -209,7 +221,8 @@ def test_insufficient_cash_reduces_to_affordable_lots() -> None:
     s.bar(bar(CODE, "2024-01-03", yuan("10.00")))
     n = s.notices()
     # 400 股 = 4000 元 + 5 元最低佣金；500 股 = 5005 元 > 5000
-    assert isinstance(n[0], Fill) and n[0].sz == shares(400)
+    assert isinstance(n[0], Fill)
+    assert n[0].sz == shares(400)
     assert n[1] == OrderUpdate(1, 1, OrderStatus.CANCELLED, Reason.INSUFFICIENT_CASH.value)
     assert s.account.cash == yuan("995") * SCALE
     s.new(order(2, BUY, shares(100), None, inst=CODE))
@@ -265,10 +278,12 @@ def test_limit_order_unreached_cancel_or_keep() -> None:
     keep.account.positions[CODE] = shares(100)
     o = keep.new(order(1, SELL, shares(100), yuan("10.10"), inst=CODE))
     keep.bar(bar(CODE, "2024-01-03", yuan("10.00")))
-    assert keep.notices() == [] and o.status is OrderStatus.OPEN
+    assert keep.notices() == []
+    assert o.status is OrderStatus.OPEN
     keep.bar(bar(CODE, "2024-01-04", yuan("10.20")))
     [f] = keep.notices()
-    assert isinstance(f, Fill) and f.px == yuan("10.20")
+    assert isinstance(f, Fill)
+    assert f.px == yuan("10.20")
 
 
 def test_limit_price_caps_slipped_price() -> None:

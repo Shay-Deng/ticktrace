@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.backtest_helpers import INST, ListFeed, bar, book_msg, snapshot, trade
 from ticktrace.backtest.account import Account
 from ticktrace.backtest.daily import DailyMatcher, DailyMatcherConfig
 from ticktrace.backtest.engine import Engine, EngineConfig
@@ -18,7 +19,6 @@ from ticktrace.backtest.orders import Fill, Order, OrderUpdate, TimeInForce
 from ticktrace.backtest.strategies.market_maker import MarketMaker, MarketMakerParams
 from ticktrace.backtest.strategy import BaseStrategy, Context
 from ticktrace.core import SCALE, BookMsg, DailyBar, Side, Trade
-from tests.backtest_helpers import INST, ListFeed, bar, book_msg, snapshot, trade
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -161,7 +161,8 @@ def test_cancel_api() -> None:
 def test_empty_feed() -> None:
     e = crypto_engine([], Recorder())
     stats = e.run()
-    assert stats.total == 0 and e.equity == []
+    assert stats.total == 0
+    assert e.equity == []
 
 
 def test_equity_interval_sampling() -> None:
@@ -228,5 +229,6 @@ def test_no_system_clock_during_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dt, "datetime", NoClock)
     stats = e.run()
     monkeypatch.undo()
-    assert stats.total > 10_000 and len(e.fills) > 0
+    assert stats.total > 10_000
+    assert len(e.fills) > 0
     assert acct.conserved()

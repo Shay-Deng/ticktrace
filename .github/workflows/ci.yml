@@ -17,6 +17,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest --cov=ticktrace --cov-report=term --cov-fail-under=80
+      # 回测确定性（design G5）：两次运行哈希一致且与回归基线一致，否则失败
+      - run: uv run python scripts/bt_determinism.py
 
   integration:
     runs-on: ubuntu-latest

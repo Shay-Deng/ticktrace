@@ -86,11 +86,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "m4" / "determinism.json")
     a = ap.parse_args(argv)
 
-    regression: dict[str, Any] = json.loads(REGRESSION.read_text(encoding="utf-8")) if REGRESSION.exists() else {}
+    regression: dict[str, Any] = (
+        json.loads(REGRESSION.read_text(encoding="utf-8")) if REGRESSION.exists() else {}
+    )
     results = {name: check(name, cfg, regression) for name, cfg in CONFIGS.items()}
 
     if a.update_regression:
-        if not all(r["checks"]["result_sha256_equal"] and r["checks"]["files_equal"] for r in results.values()):
+        if not all(
+            r["checks"]["result_sha256_equal"] and r["checks"]["files_equal"] for r in results.values()
+        ):
             print("两次运行不一致，拒绝更新回归哈希", file=sys.stderr)
             return 1
         regression = {
@@ -124,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     a.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for name, r in results.items():
         flag = "PASS" if r["pass"] else "FAIL"
-        print(f"{flag} {name}: result_sha256={r['result_sha256'][0]} events={r['events_total']} fills={r['fills']}")
+        sha = r["result_sha256"][0]
+        print(f"{flag} {name}: result_sha256={sha} events={r['events_total']} fills={r['fills']}")
         for k, v in r["checks"].items():
             if not v:
                 print(f"  失败项: {k}")

@@ -60,7 +60,9 @@ def test_raw_feed_sorts_by_recv_conn_offset(tmp_path: Path) -> None:
     assert ids == [1, 2, 3, 9, 4, 5]
     d = feed.describe()
     assert [f["path"] for f in d["files"]] == ["a.jsonl.gz", "b.jsonl.gz"]
-    assert d["trades"] == 6 and d["first_ts_ns"] == 10 and d["last_ts_ns"] == 30
+    assert d["trades"] == 6
+    assert d["first_ts_ns"] == 10
+    assert d["last_ts_ns"] == 30
 
 
 def test_raw_feed_lineage_offsets_and_filters(tmp_path: Path) -> None:
@@ -79,9 +81,12 @@ def test_raw_feed_lineage_offsets_and_filters(tmp_path: Path) -> None:
     events = list(feed)
     assert [type(e) for e in events] == [BookEvent, TradeEvent]
     book, tr = events
-    assert isinstance(book, BookEvent) and isinstance(tr, TradeEvent)
-    assert book.ts_ns == 4 and book.msg.bids[0].px == 100 * SCALE
-    assert tr.trade.side is Side.BUY and tr.trade.px == 1005 * SCALE // 10
+    assert isinstance(book, BookEvent)
+    assert isinstance(tr, TradeEvent)
+    assert book.ts_ns == 4
+    assert book.msg.bids[0].px == 100 * SCALE
+    assert tr.trade.side is Side.BUY
+    assert tr.trade.px == 1005 * SCALE // 10
     # 偏移是该行在解压后字节流中的起始位置
     with gzip.open(p, "rb") as fh:
         raw = fh.read()
@@ -121,10 +126,12 @@ def test_daily_feed_csv_fixture() -> None:
         25892521,
     )
     suspended = [b for b in bars if b.trade_status == 0]
-    assert suspended and all(b.volume == 0 and b.amount == 0 for b in suspended)
+    assert suspended
+    assert all(b.volume == 0 and b.amount == 0 for b in suspended)
     assert any(b.is_st for b in bars)
     d = feed.describe()
-    assert d["bars"] == 2303 and d["files"][0]["path"] == "ashare_daily_sample.csv"
+    assert d["bars"] == 2303
+    assert d["files"][0]["path"] == "ashare_daily_sample.csv"
 
 
 def test_daily_feed_jsonl_and_code_filter(tmp_path: Path) -> None:
@@ -141,7 +148,8 @@ def test_daily_feed_jsonl_and_code_filter(tmp_path: Path) -> None:
     feed = DailyBarFeed([p], codes=["sh.600000"])
     bars = [e.bar for e in feed if isinstance(e, BarEvent)]
     assert [b.trade_date for b in bars] == ["2024-01-02", "2024-01-03"]
-    assert bars[0].is_st and not bars[1].is_st
+    assert bars[0].is_st
+    assert not bars[1].is_st
     assert feed.stats.skipped == {"code": 1}
 
 

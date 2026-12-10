@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
+from tests.backtest_helpers import INST, bar, book_msg, order, snapshot, trade
 from ticktrace.backtest.account import Account
 from ticktrace.backtest.daily import LOT, DailyMatcher, DailyMatcherConfig
 from ticktrace.backtest.events import BarEvent, BookEvent, TradeEvent
@@ -25,7 +26,6 @@ from ticktrace.backtest.matcher import CryptoMatcherConfig, Matcher
 from ticktrace.backtest.orders import Fill, FillReason, Order, OrderStatus, OrderType, TimeInForce
 from ticktrace.backtest.units import BPS_DEN, ceil_div
 from ticktrace.core import SCALE, Side, to_scaled
-from tests.backtest_helpers import INST, bar, book_msg, order, snapshot, trade
 
 BUY, SELL = Side.BUY, Side.SELL
 

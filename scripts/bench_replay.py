@@ -2,13 +2,16 @@
 
 测四种口径，每种重复 ``--repeat`` 次，报告中位数、最小值、最大值：
 
-- ``feed_only``：只读原始层 + 解析（``RawFeed`` 产出行情事件），不撮合；
+- ``feed_only``：只读原始层 + 解析（``RawFeed`` 产出行情事件），不撮合；事件数为行情事件数；
 - ``engine``：完整回放（读取解析 + 订单簿重建 + 撮合 + 示例做市策略），不写事件流；
-- ``engine_with_events``：同上，并写 ``events.jsonl.gz``（即 ``ticktrace backtest run`` 的实际开销，不含 CSV 写出）；
+- ``engine_with_events``：同上，并写 ``events.jsonl.gz``
+  （即 ``ticktrace backtest run`` 的主要开销，不含 CSV 写出）；
 - ``ashare_engine``：A 股日线示例的完整回放，不写事件流。
 
-“事件”指事件循环处理的全部事件（行情、订单到达、成交与撤单回报、定时器），即 manifest 中的 ``events_total``。
-计时用 ``time.perf_counter``，在引擎之外测量。结果写入 ``results/m4/bench_replay.json``，附机器信息与 git 提交。
+“事件”指事件循环处理的全部事件（行情、订单到达、成交与撤单回报、定时器），
+即 manifest 中的 ``events_total``。
+计时用 ``time.perf_counter``，在引擎之外测量。
+结果写入 ``results/m4/bench_replay.json``，附机器信息与 git 提交。
 
 用法::
 
@@ -48,7 +51,9 @@ def _git(*args: str) -> str:
 
 def _cpu_name() -> str:
     if sys.platform == "darwin":
-        r = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True)
+        r = subprocess.run(
+            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=False
+        )
         if r.returncode == 0 and r.stdout.strip():
             return r.stdout.strip()
     try:
