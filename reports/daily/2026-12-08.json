@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-10T20:26:16+00:00",
- "commit": "be97a5f3dc2d143333862cc2323b7eb8b086c195",
+ "generated_at": "2026-12-10T22:38:01+00:00",
+ "commit": "377969dc4ad888b2301b0278ca99112bb73434dd",
  "day": "2026-12-08",
  "window_utc": [
   "2026-12-07T16:00:00+00:00",
@@ -27,7 +27,7 @@
    "live_completeness": 0.0,
    "completeness": 1.0,
    "passed": 1,
-   "checked_at": "2026-12-10 20:26:11.731000"
+   "checked_at": "2026-12-10 22:34:02.877000"
   },
   {
    "inst_id": "ETH-USDT",
@@ -49,7 +49,7 @@
    "live_completeness": 0.0,
    "completeness": 1.0,
    "passed": 1,
-   "checked_at": "2026-12-10 20:26:13.811000"
+   "checked_at": "2026-12-10 22:34:04.878000"
   }
  ],
  "trades_by_day": [
@@ -64,7 +64,192 @@
    "rows": 346911
   }
  ],
- "quality": [],
+ "quality": [
+  {
+   "rule": "ashare_adj_factor_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_adj_factor",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_factor_missing",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_missing_column",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 90,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_null_value",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_price_jump",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_volume_jump",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_mismatch",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_missing_column",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 60,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_precision_loss",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_price_jump",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_crossed",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_duplicate_key",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_missing_column",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 45,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_null_value",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_ts_disorder",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_duplicate_key",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_missing_column",
+   "severity": "error",
+   "target": "trades",
+   "checked": 98,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_null_value",
+   "severity": "error",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_price_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_seq_gap",
+   "severity": "error",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_ts_disorder",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 1,
+   "passed": 0
+  },
+  {
+   "rule": "trades_volume_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5040668,
+   "failed": 42023,
+   "passed": 0
+  }
+ ],
  "window": {
   "window": {
    "since": "2026-12-07T16:00:00+00:00",

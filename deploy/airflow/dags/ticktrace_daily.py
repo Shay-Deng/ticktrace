@@ -16,7 +16,8 @@ from datetime import timedelta
 import pendulum
 from airflow.sdk import Param, dag, get_current_context, task
 
-TICKTRACE = os.environ.get("TICKTRACE_BIN", "/opt/ticktrace/venv/bin/ticktrace")
+# 在项目目录下执行，命令按相对路径读取 config/ 下的股票池与质量规则
+TICKTRACE = "cd /opt/ticktrace && " + os.environ.get("TICKTRACE_BIN", "/opt/ticktrace/venv/bin/ticktrace")
 INSTS = " ".join(os.environ.get("TICKTRACE_TRADE_INSTS", "BTC-USDT,ETH-USDT").split(","))
 REPORT_DIR = "/opt/ticktrace/reports/daily"
 CN = "Asia/Shanghai"

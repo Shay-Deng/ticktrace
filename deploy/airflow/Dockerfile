@@ -16,6 +16,8 @@ COPY --chown=airflow:0 pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --no-install-project --python /usr/python/bin/python3.12
 COPY --chown=airflow:0 src ./src
 RUN uv sync --frozen --no-dev --python /usr/python/bin/python3.12
+# 股票池与质量规则配置；命令按相对路径 config/ 读取，任务在 /opt/ticktrace 下执行
+COPY --chown=airflow:0 config ./config
 
 # 镜像内没有 .git，构建时传入代码版本，写进日报和结果文件
 ARG GIT_COMMIT=unknown
