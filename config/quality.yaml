@@ -1,0 +1,244 @@
+# 数据质量规则（design §7.1）。
+# 每条规则：name（唯一）、table、kind、severity（error / warn）、enabled、params。
+# 规则种类与参数见 src/ticktrace/quality/rules.py；阈值都是自定的，依据写在每条规则上面。
+# `ticktrace quality run --date D` 只检查交易日 D（加密货币按 UTC+8 切日）；
+# lookback_days 让顺序类规则读取范围之前若干天的数据作为前序状态（只用于建立状态，不计入结果）。
+rules:
+  # ---------------------------------------------------------------- trades
+  - name: trades_missing_column
+    table: trades
+    kind: missing_column
+    severity: error
+    enabled: true
+    params:
+      columns: [exchange, inst_id, trade_id, price, size, side, exch_ts, recv_ts, source, batch_id, conn_id,
+                raw_file, raw_offset, ver]
+
+  # 价格、数量为 0 和时间为 1970-01-01 都不可能是合法成交
+  - name: trades_null_value
+    table: trades
+    kind: null_value
+    severity: error
+    enabled: true
+    params:
+      columns: [inst_id, price, size, exch_ts, raw_file]
+
+  # 同一连接内按到达顺序（recv_ts，再按原始层位置）排列，交易所时间不应倒退
+  - name: trades_ts_disorder
+    table: trades
+    kind: ts_disorder
+    severity: warn
+    enabled: true
+    params:
+      group: [conn_id]
+      order: [recv_ts, raw_file, raw_offset]
+      ts: exch_ts
+
+  # trades-all 的 tradeId 在单个交易对内严格 +1 递增（design §2.1）
+  - name: trades_seq_gap
+    table: trades
+    kind: seq_gap
+    severity: error
+    enabled: true
+    params:
+      group: [exchange, inst_id]
+      seq: trade_id
+
+  # 物理重复数是监控指标（design §5.4），FINAL 后不影响结果，所以是 warn
+  - name: trades_duplicate_key
+    table: trades
+    kind: duplicate_key
+    severity: warn
+    enabled: true
+
+  # 相邻两笔成交价格变化超过 5%：对主流现货交易对而言几乎只会是数据问题
+  - name: trades_price_jump
+    table: trades
+    kind: price_jump
+    severity: warn
+    enabled: true
+    params:
+      group: [exchange, inst_id]
+      order: [trade_id]
+      price: price
+      threshold: 0.05
+
+  # 单笔成交量超过前 1000 笔中位数的 500 倍（逐笔成交量本来就是长尾分布，阈值放宽，只作提示）
+  - name: trades_volume_jump
+    table: trades
+    kind: volume_jump
+    severity: warn
+    enabled: true
+    params:
+      group: [exchange, inst_id]
+      order: [trade_id]
+      volume: size
+      window: 1000
+      min_periods: 100
+      k: 500
+
+  # ---------------------------------------------------------------- book_l1
+  - name: book_l1_missing_column
+    table: book_l1
+    kind: missing_column
+    severity: error
+    enabled: true
+    params:
+      columns: [exchange, inst_id, seq_id, exch_ts, recv_ts, bid_px, bid_sz, ask_px, ask_sz]
+
+  - name: book_l1_null_value
+    table: book_l1
+    kind: null_value
+    severity: warn
+    enabled: true
+    params:
+      columns: [bid_px, ask_px, exch_ts]
+
+  # BTC-USDT 现货 7×24 连续交易，盘口交叉视为错误（design §6.3）
+  - name: book_l1_crossed
+    table: book_l1
+    kind: crossed_book
+    severity: error
+    enabled: true
+    params:
+      bid: bid_px
+      ask: ask_px
+
+  # seqId 递增时交易所时间不应倒退
+  - name: book_l1_ts_disorder
+    table: book_l1
+    kind: ts_disorder
+    severity: warn
+    enabled: true
+    params:
+      group: [exchange, inst_id]
+      order: [seq_id]
+      ts: exch_ts
+
+  - name: book_l1_duplicate_key
+    table: book_l1
+    kind: duplicate_key
+    severity: warn
+    enabled: true
+
+  # ---------------------------------------------------------------- ashare_daily
+  - name: ashare_daily_missing_column
+    table: ashare_daily
+    kind: missing_column
+    severity: error
+    enabled: true
+    params:
+      columns: [code, trade_date, open, high, low, close, preclose, volume, amount, trade_status, is_st,
+                vendor_qfq_close, vendor_hfq_close, source, batch_id, raw_file, raw_offset, ver]
+
+  # 停牌日价格等于前收盘价、成交量为 0，所以成交量不放进空值检查
+  - name: ashare_daily_null_value
+    table: ashare_daily
+    kind: null_value
+    severity: error
+    enabled: true
+    params:
+      columns: [open, high, low, close, preclose, vendor_qfq_close, vendor_hfq_close]
+
+  - name: ashare_daily_duplicate_key
+    table: ashare_daily
+    kind: duplicate_key
+    severity: warn
+    enabled: true
+
+  # 收盘价相对交易所给出的前收盘价（已除权）涨跌超过 11%：股票池都是主板，涨跌停 10%，
+  # 涨跌停价按分四舍五入，低价股可略超 10%，所以留 1 个百分点余量
+  - name: ashare_daily_price_jump
+    table: ashare_daily
+    kind: price_jump
+    severity: error
+    enabled: true
+    params:
+      group: [code]
+      order: [trade_date]
+      price: close
+      ref: preclose
+      threshold: 0.11
+
+  # 日成交量超过前 20 个交易日中位数的 10 倍；停牌日（成交量 0）跳过
+  - name: ashare_daily_volume_jump
+    table: ashare_daily
+    kind: volume_jump
+    severity: warn
+    enabled: true
+    params:
+      group: [code]
+      order: [trade_date]
+      volume: volume
+      window: 20
+      min_periods: 10
+      k: 10
+      lookback_days: 45
+
+  - name: ashare_daily_adj_factor_missing
+    table: ashare_daily
+    kind: adj_factor_missing
+    severity: error
+    enabled: true
+    params:
+      factor_table: ashare_adj_factor
+
+  - name: ashare_adj_factor_duplicate_key
+    table: ashare_adj_factor
+    kind: duplicate_key
+    severity: warn
+    enabled: true
+
+  # ---------------------------------------------------------------- ashare_daily_adj
+  - name: ashare_daily_adj_missing_column
+    table: ashare_daily_adj
+    kind: missing_column
+    severity: error
+    enabled: true
+    params:
+      columns: [code, trade_date, fore_factor, back_factor, qfq_open, qfq_high, qfq_low, qfq_close,
+                hfq_open, hfq_high, hfq_low, hfq_close]
+
+  # design §7.2：相对误差超过 1e-6
+  - name: ashare_daily_adj_mismatch
+    table: ashare_daily_adj
+    kind: adj_mismatch
+    severity: error
+    enabled: true
+    params:
+      base_table: ashare_daily
+      threshold: 0.000001
+      pairs:
+        - [qfq_close, vendor_qfq_close]
+        - [hfq_close, vendor_hfq_close]
+
+  # 复权价必须等于 不复权价 × 因子 的精确乘积（Decimal(24, 10) 存储没有舍入）
+  - name: ashare_daily_adj_precision_loss
+    table: ashare_daily_adj
+    kind: precision_loss
+    severity: error
+    enabled: true
+    params:
+      base_table: ashare_daily
+      products:
+        - [qfq_open, open, fore_factor]
+        - [qfq_high, high, fore_factor]
+        - [qfq_low, low, fore_factor]
+        - [qfq_close, close, fore_factor]
+        - [hfq_open, open, back_factor]
+        - [hfq_high, high, back_factor]
+        - [hfq_low, low, back_factor]
+        - [hfq_close, close, back_factor]
+
+  # 前复权收盘价相邻两日涨跌超过 11%：复权正确时不应出现（因子缺失或错误会在除权日造成跳变）
+  - name: ashare_daily_adj_price_jump
+    table: ashare_daily_adj
+    kind: price_jump
+    severity: error
+    enabled: true
+    params:
+      group: [code]
+      order: [trade_date]
+      price: qfq_close
+      threshold: 0.11
+      lookback_days: 20
