@@ -200,3 +200,40 @@ docker compose -f deploy/docker-compose.yml --profile airflow exec airflow-sched
 - 质量演示脚本里临时的 OKX 归档导入，换成主线的 `backfill archive`。
 - 质量检查、延迟日表、A 股任务加进 `ticktrace_daily` DAG，并重建 Airflow 镜像。
 - 在正式库里导入 A 股数据（`ticktrace ashare ingest`）。
+
+## M6 部分：监控、写入基准、README（2026-12-10）
+
+为了尽快对外展示，M6 先做了监控、写入基准和 README；故障注入的其余几项和 M5 放到后面。
+
+### 做了什么
+- Grafana 仪表盘 `deploy/grafana/dashboards/ticktrace-collector.json`，共 20 个面板：连接、吞吐、延迟分位数、断档与回补、订单簿校验与重同步、ClickHouse 写入与积压、原始层写入。数据源和仪表盘都由 provisioning 自动加载。截图在 `docs/img/grafana-collector.jpg`。
+- Prometheus 告警规则 `deploy/prometheus/rules/ticktrace.yml`，共 10 条，阈值对应 design §10；已用 `promtool check config` 校验，加载后全部健康。
+- `scripts/bench_ingest.py`：写入吞吐基准，在独立的库 `ticktrace_bench` 里运行。
+- 每日 DAG 加入 A 股拉取与复权、质量规则、延迟分位数。Airflow 镜像带上 `config/`，任务在 `/opt/ticktrace` 下执行。
+- README：六条保证、实测指标表（每个数字注明脚本和结果文件）、架构、运行方式、设计参考。
+- 结果文件里的脚本路径改为相对仓库根目录。
+
+### 实测结果
+| 项目 | 结果 | 出处 |
+|---|---|---|
+| 写入吞吐 | 完整导入 BTC-USDT 2026-12-05 归档 3,232,104 笔，中位数 150,292 行/秒；只计 ClickHouse 写入，中位数 901,639 行/秒 | `results/m6/bench_ingest.json` |
+| 连续运行前 4.7 小时 | books5 比对 135,230/135,230 一致；自然断线 1 次，1.76 秒恢复；校正后延迟 P99 BTC 648 ms、ETH 1,214 ms | `results/m6/longrun-day1.json` |
+| 每日 DAG 完整运行（day=2026-12-08） | 9 个任务全部成功；首次 A 股全量拉取约 4 分钟，正式库入库 10 只股票 16,820 行 | Airflow 运行 `manual-2026-12-08-b` |
+
+### 发现的问题
+- ETH-USDT 的采集延迟 P99 为 1,214 ms，没有达到 §10 的 1,000 ms 目标；BTC 为 648 ms。原因还没有查，可能与 ETH 推送更稀疏、本机网络或 OKX 服务端有关。如实写进 README，不调整目标。
+
+### 还没做
+- M5：模拟盘与回放一致性（G6）。
+- 故障注入：杀采集进程、停 ClickHouse、在处理入口注入乱序、重复、丢弃（断线注入已在 M2 完成）。
+- 7 天连续运行的完整统计，以及第一份实时链路对账（12-11 的归档预计 12-12 发布）。
+
+### 验收命令与预期输出
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0 \
+  check config /etc/prometheus/prometheus.yml           # SUCCESS: 10 rules found
+docker compose -f deploy/docker-compose.yml --profile monitoring up -d prometheus grafana
+curl -s "http://127.0.0.1:13000/api/search?query=TickTrace"   # 返回 uid 为 ticktrace-collector 的仪表盘
+uv run python scripts/bench_ingest.py --repeat 3        # 两行吞吐结果，写入 results/m6/bench_ingest.json
+uv run python scripts/collector_report.py --since 2026-12-10T17:58:00 --out results/m6/longrun-day1.json
+```

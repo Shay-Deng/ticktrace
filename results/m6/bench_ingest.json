@@ -1,0 +1,53 @@
+{
+  "script": "scripts/bench_ingest.py",
+  "argv": [
+    "--repeat",
+    "3"
+  ],
+  "run_at": "2026-12-10T22:39:48+00:00",
+  "git": {
+    "commit": "90a62bbe865d084d2f35c148df799b8bcf1ebeef",
+    "dirty": false
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "database": "ticktrace_bench",
+  "dataset": {
+    "inst": "BTC-USDT",
+    "day": "2026-12-05",
+    "raw_file": "okx/archive/trades/BTC-USDT/2026-12-05.zip"
+  },
+  "repeat": 3,
+  "cpu_count": 18,
+  "clickhouse": "25.8.33.6",
+  "python_impl": "CPython",
+  "results": {
+    "load_day": {
+      "rows": 3232104,
+      "seconds": [
+        21.494,
+        21.505,
+        21.754
+      ],
+      "rows_per_s_median": 150292,
+      "rows_per_s_min": 148574,
+      "rows_per_s_max": 150375
+    },
+    "insert_only": {
+      "rows": 500000,
+      "seconds": [
+        0.555,
+        0.554,
+        0.558
+      ],
+      "rows_per_s_median": 901639,
+      "rows_per_s_min": 895651,
+      "rows_per_s_max": 902563,
+      "batch_rows": 100000
+    }
+  }
+}

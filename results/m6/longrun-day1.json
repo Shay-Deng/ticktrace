@@ -1,0 +1,115 @@
+{
+  "script": "scripts/collector_report.py",
+  "argv": [
+    "--since",
+    "2026-12-10T17:58:00",
+    "--out",
+    "results/m6/longrun-day1.json"
+  ],
+  "run_at": "2026-12-10T22:39:48+00:00",
+  "git": {
+    "commit": "90a62bbe865d084d2f35c148df799b8bcf1ebeef",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "window": {
+    "since": "2026-12-10T17:58:00+00:00",
+    "until": "2026-12-10T22:39:48.671929+00:00"
+  },
+  "trades_by_source": {
+    "BTC-USDT/ws": 67997,
+    "BTC-USDT/rest": 190,
+    "ETH-USDT/ws": 32950,
+    "ETH-USDT/rest": 61
+  },
+  "gaps": [
+    {
+      "inst_id": "BTC-USDT",
+      "status": "filled",
+      "count": 1,
+      "missing_trades": 190,
+      "max_fill_seconds": 5.63
+    },
+    {
+      "inst_id": "ETH-USDT",
+      "status": "filled",
+      "count": 1,
+      "missing_trades": 61,
+      "max_fill_seconds": 5.241
+    }
+  ],
+  "book_checks": [
+    {
+      "inst_id": "BTC-USDT",
+      "type": "ref_books5",
+      "checks": 135230,
+      "passed": 135230,
+      "unmatched": 0,
+      "pass_rate_of_matched": 1.0
+    },
+    {
+      "inst_id": "BTC-USDT",
+      "type": "ref_rest",
+      "checks": 280,
+      "passed": 106,
+      "unmatched": 174,
+      "pass_rate_of_matched": 1.0
+    }
+  ],
+  "book_resyncs": {
+    "BTC-USDT/reconnect": 1
+  },
+  "clock_offset": {
+    "avg_offset_ms": 6.253858293805804,
+    "min_rtt_ms": 177.323241,
+    "samples": 56
+  },
+  "latency_ms": [
+    {
+      "inst_id": "BTC-USDT",
+      "samples": 67997,
+      "raw": {
+        "p50": 89.146,
+        "p90": 122.479,
+        "p99": 641.767,
+        "p999": 1417.964,
+        "max": 1682.201
+      },
+      "corrected": {
+        "p50": 95.3998582938058,
+        "p99": 648.0208582938059
+      }
+    },
+    {
+      "inst_id": "ETH-USDT",
+      "samples": 32950,
+      "raw": {
+        "p50": 89.89,
+        "p90": 308.878,
+        "p99": 1207.887,
+        "p999": 1645.21,
+        "max": 1681.249
+      },
+      "corrected": {
+        "p50": 96.1438582938058,
+        "p99": 1214.1408582938056
+      }
+    }
+  ],
+  "connection_events": {
+    "connect": 3,
+    "disconnect": 1,
+    "recovered": 1
+  },
+  "recovery_ms": {
+    "count": 1,
+    "p50": 1755.0384020000001,
+    "p99": 1755.0384020000001,
+    "max": 1755.0384020000001
+  }
+}
