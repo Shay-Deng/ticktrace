@@ -1,0 +1,27 @@
+# A 股双均线示例的回归配置（design §8.3）。数据路径相对于本文件。
+name: ashare_ma
+kind: ashare
+data:
+  files: [ashare_daily_sample.csv]
+engine:
+  order_latency_ns: 0
+  # 0：每个交易日采样一次净值
+  equity_interval_ns: 0
+account:
+  cash: "1000000"
+matcher:
+  price_field: open
+  volume_limit: "0.25"
+  slippage_bps: "5"
+  commission_bps: "2.5"
+  min_commission: "5"
+  stamp_bps_before: "10"
+  stamp_bps_after: "5"
+  stamp_change_date: "2023-08-28"
+  cancel_unreached_limit: true
+strategy:
+  name: ma_cross
+  params:
+    fast: 5
+    slow: 20
+    value: "150000"

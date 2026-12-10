@@ -1,0 +1,100 @@
+{
+  "verdict": "PASS",
+  "git_commit": "80b57e7f75dbc795cd17a863d0c41ce396a0fa93",
+  "git_dirty": false,
+  "python": "3.12.16",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "generated_at_utc": "2026-12-10T20:26:15+00:00",
+  "runs": {
+    "okx_mm": {
+      "config": "tests/fixtures/bt_okx_mm.yaml",
+      "result_sha256": [
+        "df98be56db97562e34c6257660dfb5aac37fd0e2a9f63c1cfb39aa72798c591f",
+        "df98be56db97562e34c6257660dfb5aac37fd0e2a9f63c1cfb39aa72798c591f"
+      ],
+      "events_sha256": [
+        "2210385cd5d74d70b7cbb370dac2f76814b64c02fdaf913fcdf7fe58b175fd51",
+        "2210385cd5d74d70b7cbb370dac2f76814b64c02fdaf913fcdf7fe58b175fd51"
+      ],
+      "file_sha256": [
+        {
+          "fills.csv": "839b19d099ca3b452f463e1a144b42f63232f98bc8b3722f4aaafe5363fa1baf",
+          "equity.csv": "c8d07cbd13b7bb27fad94a9397012608c72149f770afa0e5f37df0e4fbcc8ecb",
+          "orders.csv": "e01b6b1a9cd2059ff1903555ae0b41b0d399c3db94921b2f6b9f9ba9409cf6eb",
+          "events.jsonl.gz": "7f3f3da7dfcb812e568d82dc2a0dc61e3b572ceb95c10746a58f389718afc071"
+        },
+        {
+          "fills.csv": "839b19d099ca3b452f463e1a144b42f63232f98bc8b3722f4aaafe5363fa1baf",
+          "equity.csv": "c8d07cbd13b7bb27fad94a9397012608c72149f770afa0e5f37df0e4fbcc8ecb",
+          "orders.csv": "e01b6b1a9cd2059ff1903555ae0b41b0d399c3db94921b2f6b9f9ba9409cf6eb",
+          "events.jsonl.gz": "7f3f3da7dfcb812e568d82dc2a0dc61e3b572ceb95c10746a58f389718afc071"
+        }
+      ],
+      "regression_result_sha256": "df98be56db97562e34c6257660dfb5aac37fd0e2a9f63c1cfb39aa72798c591f",
+      "events_total": 12883,
+      "fills": 722,
+      "fills_by_reason": {
+        "BOOK_CROSS": 353,
+        "CROSSED": 196,
+        "QUEUE": 72,
+        "TAKER": 101
+      },
+      "elapsed_s": [
+        1.481145,
+        1.474434
+      ],
+      "checks": {
+        "result_sha256_equal": true,
+        "events_sha256_equal": true,
+        "files_equal": true,
+        "conserved": true,
+        "regression_match": true
+      },
+      "pass": true
+    },
+    "ashare_ma": {
+      "config": "tests/fixtures/bt_ashare_ma.yaml",
+      "result_sha256": [
+        "122eebccc98fcfe8a14229037e8d0bdc0e4462507de26def7cf6e1f59fe4d5c4",
+        "122eebccc98fcfe8a14229037e8d0bdc0e4462507de26def7cf6e1f59fe4d5c4"
+      ],
+      "events_sha256": [
+        "1fa5ea07c7f8ccd836a389ccfa796c6195bb48e7e06f9218aa6a69e0f4c1fc17",
+        "1fa5ea07c7f8ccd836a389ccfa796c6195bb48e7e06f9218aa6a69e0f4c1fc17"
+      ],
+      "file_sha256": [
+        {
+          "fills.csv": "b205cb3b32ebd952085695be32444d1f37b49b81386f8b2d18d396e9c67eb4c9",
+          "equity.csv": "9b5af0e00552d7b4ab4dc78b29d38406fa19d1fd94ed42b4db3ca6a95620c2d7",
+          "orders.csv": "09cf9720286fb26c02f5abad801d698d0de391a37b633b483e43f96253b875f8",
+          "events.jsonl.gz": "708c8ef25767028a808f9d9565401f6293af6269c6766462a3b349d5be787fff"
+        },
+        {
+          "fills.csv": "b205cb3b32ebd952085695be32444d1f37b49b81386f8b2d18d396e9c67eb4c9",
+          "equity.csv": "9b5af0e00552d7b4ab4dc78b29d38406fa19d1fd94ed42b4db3ca6a95620c2d7",
+          "orders.csv": "09cf9720286fb26c02f5abad801d698d0de391a37b633b483e43f96253b875f8",
+          "events.jsonl.gz": "708c8ef25767028a808f9d9565401f6293af6269c6766462a3b349d5be787fff"
+        }
+      ],
+      "regression_result_sha256": "122eebccc98fcfe8a14229037e8d0bdc0e4462507de26def7cf6e1f59fe4d5c4",
+      "events_total": 2547,
+      "fills": 120,
+      "fills_by_reason": {
+        "BAR_OPEN": 120
+      },
+      "elapsed_s": [
+        0.023324,
+        0.023204
+      ],
+      "checks": {
+        "result_sha256_equal": true,
+        "events_sha256_equal": true,
+        "files_equal": true,
+        "conserved": true,
+        "regression_match": true
+      },
+      "pass": true
+    }
+  }
+}

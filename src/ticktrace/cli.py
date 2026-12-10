@@ -38,10 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
 def _registrars() -> list[Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None]]:
     """各模块的子命令注册函数。新增模块时在这里追加。"""
     from ticktrace.ashare import commands as ashare_commands
+    from ticktrace.backtest.cli import register as register_backtest
     from ticktrace.pipeline import commands as pipeline_commands
     from ticktrace.quality import commands as quality_commands
 
-    return [pipeline_commands.register, ashare_commands.register, quality_commands.register]
+    return [pipeline_commands.register, ashare_commands.register, quality_commands.register, register_backtest]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
