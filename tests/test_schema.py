@@ -25,6 +25,7 @@ EXPECTED_TABLES = {
     "ashare_daily",
     "ashare_adj_factor",
     "ashare_daily_adj",
+    "archive_stage",
 }
 
 
@@ -35,6 +36,9 @@ def test_schema_files_sorted_and_complete() -> None:
     created = set()
     for _, sql in files:
         for stmt in split_statements(sql):
+            if stmt.startswith("ALTER TABLE "):
+                assert " IF NOT EXISTS " in stmt
+                continue
             assert stmt.startswith("CREATE TABLE IF NOT EXISTS ")
             created.add(stmt.split()[5])
     assert created == EXPECTED_TABLES

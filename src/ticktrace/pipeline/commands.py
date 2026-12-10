@@ -110,6 +110,21 @@ def _gaps_fill(args: argparse.Namespace) -> int:
     return 0 if all(r["status"] == "filled" for r in results) else 1
 
 
+def _reconcile(args: argparse.Namespace) -> int:
+    from ticktrace.pipeline.reconcile import reconcile_day
+    from ticktrace.store.clickhouse import connect
+
+    settings = load()
+    client = connect(settings.clickhouse)
+    ok = True
+    for inst in args.inst:
+        for day in _days(args):
+            r = reconcile_day(client, settings.paths.raw, inst, day, fill=not args.no_fill)
+            ok = ok and r.passed
+            print(json.dumps(r.as_dict(), ensure_ascii=False))
+    return 0 if ok else 1
+
+
 def _add_range(p: argparse.ArgumentParser) -> None:
     p.add_argument("--inst", nargs="+", required=True, help="交易对，如 BTC-USDT")
     p.add_argument("--start", required=True, help="起始交易日（UTC+8），YYYY-MM-DD")
@@ -143,3 +158,10 @@ def register(sub: Any) -> None:
     p = cs.add_parser("trades", help="按交易对、交易日计算 trades 校验和")
     _add_range(p)
     p.set_defaults(handler=_checksum)
+
+    p = sub.add_parser(
+        "reconcile", help="每日对账：实时链路与 OKX 日归档逐笔比对，再用归档补齐（design §7.4）"
+    )
+    _add_range(p)
+    p.add_argument("--no-fill", action="store_true", help="只比对，不用归档补齐")
+    p.set_defaults(handler=_reconcile)
