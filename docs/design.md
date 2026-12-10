@@ -1,0 +1,346 @@
+# TickTrace 设计文档
+
+> 版本：M0 定稿。后续改动必须同步更新本文件，并在 `docs/progress.md` 记录偏离原因。
+> 各节编号（§x.y）是提交信息和代码注释引用的锚点。
+
+## §1 目标与边界
+
+TickTrace 是一个纯 Python 的行情数据系统，由三部分组成：
+
+1. **行情数据管道**：实时采集 OKX 现货逐笔成交和订单簿，下载交易所归档回补历史，A 股日线和复权因子入库。数据按原始层、标准层、衍生层三层存放。
+2. **数据质量检查**：可配置的规则、隔离表、结果表、每日对账、采集延迟分位数。
+3. **事件驱动回测与模拟撮合**：自写事件循环和撮合规则。同一套撮合代码既用于历史回放，也用于实时模拟盘。
+
+不做：C++ 和低延迟优化、策略与因子研究、真实下单、公网部署、Kafka、演示前端、任何需要账号或密钥的接口。
+
+## §2 外部数据源核实结论（M0 实测，2026-12-10）
+
+### §2.1 实时源：OKX 公开 WebSocket
+
+| 项目 | 结论 | 依据 |
+|---|---|---|
+| 地址 | `wss://ws.okx.com/ws/v5/public`（订单簿）、`wss://ws.okx.com/ws/v5/business`（`trades-all`）。8443 端口推送了 64010 通知“即将下线”，所以统一走 443 | 官方文档 + `scripts/probes/` 实测 |
+| 逐笔成交 | `trades-all` 频道每条推送只含一笔成交，`tradeId` 在单个交易对内严格 +1 递增。`trades` 频道按 taker 单聚合，不用 | 实测 40 秒 242 笔、0 个断点；归档一天 799,987 笔，`max-min+1 = 条数`，无重复 |
+| 订单簿 | `books`：先推 400 档全量快照（`prevSeqId=-1`），之后每 100ms 推增量。`prevSeqId` 必须等于上一条的 `seqId`；无变化的心跳满足 `prevSeqId == seqId` 且两侧为空；维护时可能重置，表现为 `seqId < prevSeqId` | 官方文档 Order book channel 一节 |
+| 校验值 | **`checksum` 已被官方废弃，固定为 0**（文档原话：“value is fixed to 0 and must no longer be used for integrity verification”）。实测 395 条推送全部为 0 | 官方文档 + 实测 |
+| 替代校验 | `books5` 每 100ms 推 5 档全量快照，且和 `books` 共用同一个 seqId 序列。实测 60 秒 547 条 books5 快照，seqId 全部出现在 `books` 增量序列中，前 5 档逐价逐量 547/547 一致。REST `/api/v5/market/books?sz=N` 也返回 `seqId`，实测 47 次请求中 23 次的 seqId 命中本地序列，命中的 23 次全部一致 | `scripts/probes/book_probe.py` |
+| 保活 | 30 秒内无推送服务端会断开连接；空闲时发文本 `ping`，期望收到 `pong` | 官方文档 |
+| 限频 | 建连 3 次/秒/IP；每个连接的订阅、退订、登录请求合计 480 次/小时 | 官方文档 |
+
+**对保证 3 的影响**：交易所不再提供校验值，因此“与交易所校验值比对”改为“与交易所独立推送的全量快照按相同 seqId 比对”：books5 逐条比对前 5 档，REST 定期比对前 400 档，同时校验 seqId 链连续、盘口不交叉。设计见 §6.3。这是对任务原始表述的偏离，已记入 progress。
+
+### §2.2 断档回补与每日对账的事后数据源
+
+| 用途 | 来源 | 说明 |
+|---|---|---|
+| 断档回补（近 3 个月内） | REST `GET /api/v5/market/history-trades`，`type=1` 按 tradeId 分页，`after=<id>` 返回比该 id 更早的成交，每页最多 100 条，限频 20 次/2 秒/IP | 官方文档 |
+| 每日对账、历史回补 | 官方逐笔归档 `https://static.okx.com/cdn/okex/traderecords/trades/daily/{YYYYMMDD}/{INST}-trades-{YYYY-MM-DD}.zip`，也可以通过 `GET /api/v5/public/market-data-history?module=1` 查询文件清单 | 文档写 T+2 发布，实测 12-08 的文件 12-09 07:08 已经可下载 |
+| 归档的日期边界 | **逐笔归档按 UTC+8 自然日切分**（文档：“modules 1, 2, 3, 11: UTC+8”） | 系统中“交易日”统一定义为 UTC+8 自然日 |
+| 归档格式 | CSV，表头 `instrument_name,trade_id,side,price,size,created_time,source`；`size` 会出现科学计数法（如 `1.1e-05`），解析时必须用 `Decimal` 读取并验证精确 | 实测 |
+
+实时源和对账源都是 OKX，同一个 `tradeId` 空间，可以逐笔对账。币安归档和 OKX 不是同一家，不参与对账，系统中也不使用。
+
+### §2.3 A 股：baostock 0.9.4
+
+实测免登录账号（`bs.login()` 匿名）可以拿到：
+
+- `query_history_k_data_plus(..., adjustflag="3")` 不复权日线，字段包括 `preclose`、`tradestatus`（停牌为 0）、`isST`。
+- `adjustflag="2"`（前复权）、`adjustflag="1"`（后复权）的厂商复权价。
+- `query_adjust_factor` 复权因子表：`dividOperateDate, foreAdjustFactor, backAdjustFactor, adjustFactor`。
+
+实测核对：`sh.600000` 在 2024-06-03 的收盘价 8.28，乘以当时生效的 `backAdjustFactor = 11.949786`，等于厂商后复权收盘价 98.9442；乘以 `foreAdjustFactor = 0.893976`，等于厂商前复权收盘价 7.4021。所以复权计算规则是：**复权价 = 不复权价 × 该日已生效（除权除息日 ≤ 当日）的最近一个因子**。厂商的复权价存一份作为交叉验证，不作为数据来源（§7.2）。
+
+“稳定性”在 M0 只验证了可用性，连续多日拉取的成功率由 Airflow 每日任务成功率统计（§10）。
+
+## §3 系统必须成立的六条保证
+
+| # | 保证 | 机制 | 自动验证（脚本 / 测试） | 指标 |
+|---|---|---|---|---|
+| G1 | 不重 | 标准层按业务唯一键使用 ReplacingMergeTree，版本号由数据确定（§5.4）；批次日志记录已提交批次；读取时用 `FINAL` 或在每日任务里执行 `OPTIMIZE … FINAL` | `scripts/verify_idempotency.py`：同一天归档导入 3 次，比较 `count()`、内容校验和；`tests/integration/test_idempotency.py` | 去重后重复率、物理重复行数 |
+| G2 | 不丢 | 在线按 tradeId 检测断档；离线逐日扫描；断档依次从原始层重放、REST 回补；每日与官方归档对账（条数、成交量、首尾编号、缺失和多余集合） | `scripts/reconcile_day.py`；`tests/` 中的断档检测单测；故障注入 | 完整率（回补前和回补后）、断档次数、回补耗时 |
+| G3 | 订单簿重建正确 | 快照加增量；seqId 链校验；与 books5 前 5 档、REST 前 400 档按相同 seqId 比对；不交叉校验；任一失败就重订阅拿新快照并计数 | `tests/test_orderbook.py`；采集运行中的 `book_checks` 表 | 比对通过率、重同步次数和原因 |
+| G4 | 可重建 | 交易所报文写入原始层后才处理（先写后处理）；原始段封存后只读，带 sha256 清单；标准层每行带原始文件与偏移 | `scripts/verify_rebuild.py`：清空标准层，从原始层重建，比较行数和校验和；逐行回指原始层抽查 | 重建前后校验和是否一致、重建耗时 |
+| G5 | 回测确定 | 不读系统时钟、不用无种子随机数、整数运算、稳定排序；结果哈希覆盖成交与净值 | `scripts/bt_determinism.py` 连跑两次比较哈希；CI 回归哈希 | 哈希一致 |
+| G6 | 回放与实时一致 | 模拟盘和回放共用 `Engine` 和 `Matcher`；模拟盘把它消费的事件流原样落盘；回放从原始层独立重建事件流 | `scripts/replay_consistency.py` | 成交记录一致率 |
+
+## §4 数据契约
+
+### §4.1 标识与时间
+
+- `exchange`：`okx`；A 股固定为 `cn`（标准层中 A 股单独建表）。
+- `inst_id`：沿用交易所写法，如 `BTC-USDT`；A 股用 baostock 写法，如 `sh.600000`。
+- 时间一律存 UTC：`exch_ts` 为 `DateTime64(3, 'UTC')`（交易所毫秒时间），`recv_ts` 为 `DateTime64(6, 'UTC')`（本机收到时间，来自 `time.time_ns()`）。
+- “交易日” `trade_date`：加密货币按 UTC+8 自然日，与 OKX 归档的切分一致；A 股使用交易所交易日。
+- 本机时钟偏差：每 5 分钟调用一次 OKX `GET /api/v5/public/time`，以往返时间中点估计偏差，写入 `clock_offsets` 表。延迟统计同时给出原始值和偏差校正值。
+
+### §4.2 数值
+
+- 价格和数量在 ClickHouse 中用 `Decimal(18, 8)`，Python 侧用 `decimal.Decimal` 解析。如果解析值超过 8 位小数，不做舍入，按质量问题处理（`precision_loss` 规则）。
+- 回测与订单簿内部统一用整数：`px_i = price × 10^8`，`sz_i = size × 10^8`；现金以 `10^16` 为单位（价格乘数量的精确结果），全程不做舍入；手续费向上取整到 1 个最小单位（§8.5）。
+
+### §4.3 来源（每一行都带）
+
+| 列 | 含义 |
+|---|---|
+| `source` | `ws` / `rest` / `archive` / `baostock` |
+| `batch_id` | 写入批次号：`{来源}-{UTC 时间}-{序号}` 或对文件导入的确定性批次号（§5.4） |
+| `conn_id` | 来源连接：WebSocket 连接为 `{endpoint}-{进程启动时间}-{第几次连接}` 加交易所返回的 `connId`；REST 为 `rest:{路径}`；归档为下载 URL 的文件名 |
+| `raw_file` | 原始层文件相对路径 |
+| `raw_offset` | 该行对应的报文在原始文件**解压后**字节流中的起始偏移；归档 CSV 为该行在 CSV 中的字节偏移 |
+
+## §5 分层与存储
+
+### §5.1 原始层（不可改，可重放的持久日志）
+
+目录 `data/raw/`（已被 `.gitignore` 忽略）：
+
+```
+data/raw/
+  MANIFEST.jsonl                          # 每封存一个文件追加一行：路径、sha256、字节数、记录数、首末 recv_ns
+  okx/ws/{group}/{YYYY-MM-DD}/{conn}-{start_ns}.jsonl.gz
+  okx/rest/{YYYY-MM-DD}/{start_ns}.jsonl.gz
+  okx/archive/trades/{INST}/{YYYY-MM-DD}.zip  # 下载的原文件，不解压
+  baostock/{kind}/{YYYY-MM-DD}/{start_ns}.jsonl.gz
+```
+
+- 记录格式：每条报文一行 JSON：`{"r": recv_ns, "c": conn_id, "m": "<交易所原始文本>"}`。`m` 保存收到的原始字符串，逐字节不变；REST 和 baostock 记录另加 `"q"`（请求参数）。
+- 写入流程：追加到 `*.jsonl.part`；每 200ms 或每 1,000 条执行一次 flush，每 1 秒执行一次 `fsync`。每 15 分钟或满 64 MiB 轮转一次：压缩成 `.gz`，`fsync`，计算 sha256，追加清单，`chmod 0444`，删除 `.part`。进程启动时把残留的 `.part` 封存（崩溃恢复）。
+- 不可改：封存文件只读，并有清单 sha256；`ticktrace raw verify` 全量复核。
+- 可能丢失的窗口：最近一次 `fsync` 之后、操作系统崩溃之前的不超过 1 秒的数据。这部分由 G2 的 REST 回补兜底。
+- 原始层是唯一可信的数据来源，标准层和衍生层都可以由它重建（G4）。
+
+### §5.2 标准层（ClickHouse，库名 `ticktrace`）
+
+建表语句在 `src/ticktrace/store/schema/*.sql`，由 `ticktrace db migrate` 按文件名顺序执行，表结构以这些文件为准。下面只列主要的表：
+
+| 表 | 引擎与排序键 | 说明 |
+|---|---|---|
+| `trades` | `ReplacingMergeTree(ver)`，`PARTITION BY toYYYYMMDD(exch_ts, 'Asia/Shanghai')`，`ORDER BY (exchange, inst_id, trade_id)` | 逐笔成交；`ver` 见 §5.4 |
+| `book_deltas` | `ReplacingMergeTree(ver)`，`ORDER BY (exchange, inst_id, seq_id, action, side, price)` | 订单簿快照和增量，每个价位一行 |
+| `ashare_daily` | `ReplacingMergeTree(ver)`，`ORDER BY (code, trade_date)` | 不复权日线和厂商复权价（交叉验证用） |
+| `ashare_adj_factor` | `ReplacingMergeTree(ver)`，`ORDER BY (code, ex_date)` | 复权因子 |
+| `ingest_batches` | `MergeTree`，`ORDER BY (source, batch_id)` | 批次日志：行数、原始区间、状态 |
+| `gaps` | `ReplacingMergeTree(updated_at)`，`ORDER BY (exchange, inst_id, from_id)` | 断档记录及回补状态 |
+| `book_checks` | `MergeTree`，`ORDER BY (inst_id, ts)` | 订单簿每次校验的结果 |
+| `book_resyncs` | `MergeTree`，`ORDER BY (inst_id, ts)` | 重同步事件和原因 |
+| `clock_offsets` | `MergeTree`，`ORDER BY ts` | 本机时钟偏差 |
+| `collector_events` | `MergeTree`，`ORDER BY ts` | 断线、重连、丢弃、ClickHouse 不可用等运行事件 |
+
+### §5.3 衍生层
+
+| 表 | 来源 | 说明 |
+|---|---|---|
+| `candles_1m` | `trades FINAL` | 1 分钟 K 线，按交易日整日重算，幂等 |
+| `book_l1` | 由 `book_deltas` 重放 L2 簿生成 | 每个 seqId 的买一、卖一（质量规则和回测使用） |
+| `ashare_daily_adj` | `ashare_daily` + `ashare_adj_factor` | 本系统计算的前复权、后复权 OHLC |
+| `dq_results` / `dq_quarantine` | 质量检查 | §7 |
+| `reconcile_daily` | 对账 | §7.4 |
+| `latency_daily` | `trades` | 采集延迟分位数，同时给出原始值和时钟偏差校正值 |
+
+### §5.4 幂等与版本号（G1）
+
+- **行级**：业务唯一键就是排序键（如 `(exchange, inst_id, trade_id)`）。ReplacingMergeTree 在合并时保留 `ver` 最大的一行。`ver` 完全由数据决定，因此重复导入、重建都会选中同一行：
+  `ver = src_rank × 10^15 + (10^15 − 1 − recv_ms)`，`src_rank`：ws=3、rest=2、archive=1。含义是优先保留实时来源，同一来源保留最早收到的那份，因为它带有真实的接收时间。
+- **批级**：文件类导入（归档、原始层重建）的 `batch_id = sha256(raw_file, 起始偏移, 结束偏移)[:16]`，并在 `ingest_batches` 中记录；已提交的批次再次导入会被跳过。实时批次的 `batch_id` 不需要确定性：行级去重已经兜底。
+- **读取**：对外查询、检查和对账统一用 `FINAL`；每日任务对昨天的分区执行 `OPTIMIZE TABLE … PARTITION … FINAL`，物理去重。质量规则 `duplicate_key` 统计未合并前的物理重复数（`count() − uniqExact(key)`），这是监控指标，不算错误。
+- **校验和**（与顺序无关）：
+  - 内容校验和：`groupBitXor(cityHash64(inst_id, trade_id, price, size, side, exch_ts))`，同时比较 `count()` 和 `sum(size)`。
+  - 血缘校验和：在内容列之外再加 `source, raw_file, raw_offset, recv_ts`。
+
+## §6 行情数据管道
+
+### §6.1 实时采集（`ticktrace collect`）
+
+采集范围：`trades-all`：BTC-USDT、ETH-USDT；`books` + `books5`：BTC-USDT（控制磁盘占用）。
+
+```
+WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──► 处理协程：解析 / 断档检测 / 订单簿 / 校验
+                                                              │
+                                                   行 ──► Q2（攒批：5,000 行或 1 秒）──► ClickHouse 写入协程
+```
+
+- **先写后处理**：报文写进原始层缓冲以后才进入 Q1。
+- **Q1 满了怎么办**：丢弃该条内存消息，`ticktrace_queue_dropped_total{queue="process"}` 加 1，并把 `(raw_file, raw_offset)` 写入重放日志 `data/state/replay_journal.jsonl`。之后订单簿会因 seqId 断链触发重同步，成交会因 tradeId 断档触发补偿：先从原始层重放，再用 REST 回补。接收协程永远不阻塞在 Q1 上，避免拖慢网络读取导致服务端断开连接。
+- **ClickHouse 写入**：同步客户端 `clickhouse_connect.get_client` 放在 `asyncio.to_thread` 中调用（异步客户端需要额外依赖 aiohttp，收益有限）。失败后按 0.5 秒、1 秒、2 秒……指数退避重试，上限 30 秒，期间批次在内存中排队，最多 200 批。超过上限时丢弃最旧的批次，把它的原始层区间写入重放日志，并计数 `ticktrace_queue_dropped_total{queue="db"}`。ClickHouse 恢复后由重放协程按日志重放。G1 保证重放不会产生重复。
+- **断线重连**：指数退避 0.5 秒到 30 秒，带抖动；空闲 20 秒发送 `ping`，10 秒内没收到 `pong` 就主动重连。指标 `ticktrace_ws_disconnects_total{reason}`；恢复时间定义为断开到重连后收到第一条业务推送，记入直方图 `ticktrace_ws_recovery_seconds`。
+- 重连后：订单簿自然得到新快照（重同步原因记为 `reconnect`）；成交从新连接的第一个 tradeId 和断开前最后一个 tradeId 之间找出断档，交给回补。
+
+### §6.2 断档检测与回补（G2）
+
+- **在线**：每个交易对维护 `last_trade_id`。新 id 大于 `last + 1` 就是断档 `[last+1, new-1]`，写入 `gaps` 表并交给回补协程；新 id 小于等于 `last` 视为重复或乱序，计数后仍然入库，由 G1 处理。
+- **离线**：`ticktrace gaps scan --date D` 按 `trade_id` 排序扫描一个交易日，找出所有不连续区间。
+- **回补顺序**：① 如果重放日志里有覆盖该区间的原始层记录，就从原始层重放；② REST `history-trades`，用 `after=gap_end+1` 向前翻页，直到覆盖 `gap_start`（限频按 10 次/秒控制）；③ 超过 3 个月的区间用官方归档。回补得到的报文同样先写原始层。
+- **回补结果**：`gaps.status` ∈ `open / filled / partial / unfillable`，同时记录回补条数和耗时。
+
+### §6.3 订单簿重建与校验（G3）
+
+`OrderBook` 类（`src/ticktrace/book/l2.py`）是纯计算组件，采集、`book_l1` 生成和回测共用：
+
+- 价位存 `dict[int, (size_i, orders)]`；买卖两侧各维护一个有序价格数组（`bisect`）。数量为 0 表示删除该价位。
+- 每条推送的检查：
+  1. **seqId 链**：`snapshot` 的 `prevSeqId` 必须为 -1；`update` 必须满足 `prevSeqId == 上一条 seqId`。心跳（`prevSeqId == seqId` 且为空）只更新时间。`seqId < prevSeqId` 视为交易所重置，接受但计数 `seq_reset`。其余情况都属于断链，触发重同步。
+  2. **不交叉**：更新后买一必须严格小于卖一。文档说明预开盘阶段可能交叉；BTC-USDT 现货是 7×24 连续交易，所以交叉视为错误。
+  3. **删除不存在的价位**：计数 `delete_missing`，不重同步（OKX 400 档以外的价位有可能出现这种情况）。
+  4. **books5 参照**：保留最近 600 个 seqId 的前 5 档；收到 books5 快照后找到相同 seqId 的状态，逐价逐量比较。不一致时重同步，原因记为 `ref_books5`。找不到相同 seqId 计为 `ref_unmatched`，不算失败。
+  5. **REST 参照**：每 60 秒请求一次 `/market/books?sz=400`，用相同方法比对前 400 档，失败原因为 `ref_rest`。
+- **重同步**：退订后重新订阅该交易对的 `books` 频道，拿到新快照；记入 `book_resyncs` 和 `ticktrace_book_resync_total{reason}`。
+- 每次检查写一行 `book_checks`（类型、seqId、结果）。高频的 books5 检查按 10 秒聚合成一行（检查数、通过数、未匹配数），避免写入放大。
+
+### §6.4 历史回补（`ticktrace backfill archive`）
+
+下载 OKX 日归档 zip 到原始层（不解压，记录 sha256 和 URL）→ 流式解析 CSV → 按 10 万行一批写入 → 批次号确定（§5.4）。回补区间先取 7 天，涉及 BTC-USDT 和 ETH-USDT 两个交易对。
+
+### §6.5 A 股（`ticktrace ashare ingest`）
+
+股票池：上证 50 中的 10 只（列表写在配置文件里），区间 2020-01-01 起，增量拉取。原始响应写入原始层，然后入 `ashare_daily` 和 `ashare_adj_factor`，再计算 `ashare_daily_adj`。
+
+### §6.6 每日调度（Airflow DAG `ticktrace_daily`）
+
+每天 UTC+8 10:00 运行（此时 T−1 的归档通常已经发布）。处理日期 D = 逻辑日期前一天：
+
+```
+download_archive(D) → load_archive(D) → gap_scan_and_fill(D) → optimize(D)
+      → candles(D) → quality_check(D) → reconcile(D) → latency_report(D) → daily_report(D)
+ashare_ingest → ashare_adjust → ashare_quality      （与上面并行）
+```
+
+执行方式：Airflow 镜像中安装本项目（挂载源码后执行 `pip install -e`），每个任务调用一条 `ticktrace` 命令行；命令行通过网络访问 ClickHouse，通过挂载的 `data/` 目录访问原始层。不用 `docker exec` 调用采集容器，避免调度器依赖 Docker 套接字。每个任务重试 2 次，间隔 5 分钟。
+
+## §7 数据质量
+
+### §7.1 规则引擎
+
+- 规则用 YAML 配置（`config/quality.yaml`），每条包括：`name`、`table`、`kind`、参数、`severity`（`error` / `warn`）、`enabled`。
+- 规则种类（`kind`）：`missing_column`、`null_value`、`ts_disorder`（同一连接内交易所时间倒退）、`seq_gap`、`duplicate_key`、`price_jump`（相对上一笔的涨跌幅超过阈值）、`volume_jump`（单笔或单根 K 线成交量超过滚动中位数的 k 倍）、`crossed_book`、`adj_factor_missing`（A 股在除权除息日附近价格跳变却没有因子，或某日没有可用因子）、`adj_mismatch`（本系统复权价和厂商复权价相对误差超过阈值）、`precision_loss`。
+- 实现：每条规则生成一个 SQL（在 ClickHouse 中执行，找出违规行的主键和原因），少数需要顺序状态的规则（乱序、断档）在 Python 中流式计算。
+- **不合格数据不删除**：违规行以 JSON 原样写入 `dq_quarantine(run_id, rule, severity, table, batch_id, row_key, row_json, reason, checked_at)`。每次运行、每条规则写一行 `dq_results(run_id, rule, table, scope, checked_rows, failed_rows, passed, duration_ms, started_at)`。
+- 质量检查分两个层次：入库时只校验结构（缺列、空值、精度），失败的行写入隔离表、不进标准层；入库后的规则对整日数据批量运行，只记录结果和隔离，不修改标准层。
+
+### §7.2 复权（衍生层）
+
+`adj_close_hfq = close × backAdjustFactor(t)`，`adj_close_qfq = close × foreAdjustFactor(t)`，其中 `factor(t)` 取 `ex_date ≤ t` 的最近一个因子；没有可用因子时取 1，同时触发 `adj_factor_missing`。计算结果与厂商复权价比较，相对误差超过 1e-6 的计入 `adj_mismatch`。
+
+### §7.3 采集延迟
+
+`latency = recv_ts − exch_ts`，只统计 `source='ws'` 的数据。按交易对、交易日、小时计算 P50、P90、P99、P999、最大值（`quantilesExact`），同时给出减去时钟偏差后的校正值。
+
+### §7.4 每日对账（G2）
+
+对每个交易对和交易日 D，比较 `trades FINAL`（来源不限）和官方归档：
+
+- 条数、`sum(size)`、`min/max(trade_id)`；
+- 缺失集合（归档有、库里没有）和多余集合（库里有、归档没有），由 tradeId 集合求差得到，并给出前若干个区间；
+- 字段不一致（同一 tradeId 价格或数量不同）的条数；
+- **回补前完整率**：只看 `source='ws'` 的覆盖率；**最终完整率**：对账时库中的覆盖率。
+
+结果写入 `reconcile_daily`，同时生成 `reports/daily/{D}.md`（Markdown 报告，这个目录的内容会提交进仓库）。
+
+## §8 回测与模拟撮合
+
+### §8.1 事件循环
+
+- 事件类型：`TradeEvent`、`BookEvent`（L2 增量）、`BarEvent`（A 股日线）、`OrderEvent`（下单和撤单到达交易所）、`FillEvent`、`TimerEvent`。
+- 使用最小堆，按 `(ts_ns, kind_priority, seq)` 排序。`seq` 是全局自增序号，保证同一时刻的顺序稳定。`kind_priority`：行情 < 订单到达 < 定时器。
+- 行情来源（`Feed`）：`ClickHouseFeed`（按 `exch_ts` 和唯一键排序读取）、`RawFeed`（从原始层重放，按 `recv_ns, conn, offset` 排序）、`ParquetFeed`/`JsonlFeed`（回归测试用的固定小数据集），以及 `LiveFeed`（模拟盘）。
+- 时间只来自事件。策略的定时器也由事件时间驱动，不读取系统时钟。
+- 订单延迟：可配置的固定延迟 `order_latency_ns`（默认 0）。订单在 `t + latency` 时作为 `OrderEvent` 进入撮合。
+
+### §8.2 加密货币撮合（逐笔 + L2）
+
+参考 hftbacktest 的排队位置模型（风险厌恶版）：
+
+- **主动成交部分**：买单限价 ≥ 卖一时，按卖方各档逐档吃单，直到达到限价或委托量用完，每档成交量不超过该档挂单量，成交原因为 `TAKER`。剩余部分在限价处挂单。
+- **挂单**：挂单时 `queue_ahead` = 当时本方该价位的挂单量。
+- **价格被穿过**：出现成交价严格优于我方限价的逐笔成交（买单遇到成交价 < 限价），剩余量全部以限价成交，原因为 `CROSSED`。
+- **价格相等**：成交价等于我方限价时，`queue_ahead` 先减去该笔成交量；减到负数后，超出的部分成交给我方（不超过剩余委托量），原因为 `QUEUE`。
+- **撤单的影响**：该价位挂单量下降时，`queue_ahead = min(queue_ahead, 当前挂单量)`（风险厌恶：假设撤单都发生在我方之后，只做截断）。
+- **成交价**：挂单以限价成交，主动成交以对手价成交；主动成交另加可配置的滑点 `slippage_bps`（向不利方向）。
+- 撤单在 `OrderEvent(cancel)` 到达时生效，已成交部分保留。
+
+### §8.3 A 股日线撮合（参考 rqalpha 的 simulation mod）
+
+- 撮合时点：在 D 日收盘后提交的订单，在 D+1 的 `BarEvent` 上以开盘价撮合（可配置为当日收盘价）。
+- **涨跌停**：涨停价和跌停价按前收盘价 × (1 ± 比例) 四舍五入到分；比例为主板 10%、创业板和科创板 20%、ST 5%。买单遇到开盘价等于涨停价、卖单遇到开盘价等于跌停价时不成交，订单作废，原因 `LIMIT_UP` / `LIMIT_DOWN`。
+- **无成交量**：`volume == 0` 或 `tradestatus == 0` 时撤单，原因 `NO_VOLUME`。
+- **成交量占比上限**：成交量 ≤ `volume_limit × bar.volume`（默认 25%），向下取整到 100 股，剩余部分撤单，原因 `VOLUME_LIMIT`。
+- 限价单：买单限价低于开盘价、卖单限价高于开盘价时当日不成交，按配置撤单或继续保留。
+- T+1：当日买入的股份次日才可卖出。
+- 费用：佣金万 2.5（最低 5 元），卖出印花税按日期取 0.1% 或 0.05%（2023-08-28 起），滑点按比例。
+
+### §8.4 账户与守恒
+
+- 现金 `cash_u`（单位 10^-16 报价货币）、持仓 `pos_i`（单位 10^-8 标的）。
+- 每笔成交：`cash -= side × px_i × sz_i + fee_u`；`pos += side × sz_i`。
+- 守恒性质（性质测试）：`cash_0 − Σfee = cash_t + Σ(side × px × sz)`，用整数精确相等判断；成交量不超过委托量；买入成交价不高于限价，卖出成交价不低于限价；同价位先到先成交（时间优先），价格更优的先成交（价格优先）。
+
+### §8.5 手续费取整
+
+`fee_u = ceil(notional_u × fee_bps / 10_000)`，只向上取整一次，保证确定性和保守性。
+
+### §8.6 留档
+
+每次回测生成 `runs/{run_id}/`（不进仓库，回归基线除外）：
+
+- `manifest.json`：`git_commit`、`git_dirty`、`config_sha256`（配置按规范 JSON 序列化后求哈希）、数据区间、数据内容校验和、`result_sha256`、事件数、耗时；
+- `events.jsonl.gz`：全量事件流，可审计；
+- `fills.csv`：每笔成交包括成交原因；
+- `equity.csv`：净值曲线。
+
+`result_sha256` = sha256(规范化后的 `fills.csv` 加 `equity.csv`)，不包含耗时等非确定字段。
+
+### §8.7 实时模拟盘（M5）
+
+`ticktrace paper` 在采集进程之外独立连接 WS，得到同样的报文，用相同的解析器、`OrderBook`、`Engine`、`Matcher` 运行。它把收到的报文写入自己的原始层目录，把成交写入 `runs/paper-{date}/`。回放一致性（G6）：用 `RawFeed` 读取模拟盘自己的原始层报文，按同样的 `(recv_ns, conn, offset)` 顺序重放，与实时成交逐笔比较（键为订单号、成交序号、价格、数量、原因）；同时用采集器的原始层重放一次，量化两路独立采集之间的差异。
+
+## §9 可观测性
+
+- 采集进程和导出器用 `prometheus_client` 暴露 `/metrics`。指标名：
+  - `ticktrace_ws_messages_total{conn,channel}`、`ticktrace_ws_disconnects_total{conn,reason}`、`ticktrace_ws_recovery_seconds`（直方图）
+  - `ticktrace_queue_depth{queue}`、`ticktrace_queue_dropped_total{queue}`
+  - `ticktrace_latency_ms{inst,channel}`（直方图，recv−exch）
+  - `ticktrace_gaps_total{inst}`、`ticktrace_gap_missing_trades_total{inst}`、`ticktrace_gap_filled_trades_total{inst,method}`
+  - `ticktrace_book_checks_total{inst,type,result}`、`ticktrace_book_resync_total{inst,reason}`
+  - `ticktrace_ch_insert_rows_total{table}`、`ticktrace_ch_insert_errors_total`、`ticktrace_ch_insert_seconds`
+  - `ticktrace_raw_bytes_total{group}`、`ticktrace_raw_segments_sealed_total`
+  - 导出器从 ClickHouse 读取：`ticktrace_dq_failed_rows{rule}`、`ticktrace_reconcile_completeness{inst}`、`ticktrace_daily_job_success`
+- Grafana 看板和告警规则都以文件方式配置（provisioning），进入仓库。
+
+## §10 服务目标值（SLO，先定目标，实测结果写入 README 指标表）
+
+| 指标 | 定义 | 目标 |
+|---|---|---|
+| 最终完整率 | 对账时库中 tradeId 数 ÷ 归档 tradeId 数，按交易对、交易日 | 100% |
+| 实时完整率 | 仅 `source='ws'` 的覆盖率 | ≥ 99.9% |
+| 重复率 | `FINAL` 之后的 `count − uniqExact(key)` ÷ `count` | 0 |
+| 采集延迟 P50 | 校正时钟偏差后，`trades-all` | ≤ 200 ms |
+| 采集延迟 P99 | 同上 | ≤ 1,000 ms |
+| 断线恢复时间 | 断开到第一条业务推送，P99 | ≤ 10 s |
+| 订单簿 books5 比对通过率 | 通过数 ÷ (检查数 − 未匹配数) | ≥ 99.99% |
+| 每日任务成功率 | 成功的 DAG run ÷ 全部 DAG run（允许自动重试） | ≥ 95% |
+| 重建一致 | 重建前后内容校验和与行数 | 完全一致 |
+| 回测确定性 | 两次运行的 `result_sha256` | 完全一致 |
+| 回放一致率 | 回放成交与模拟盘成交逐笔一致的比例（使用同一份原始层） | 100% |
+
+## §11 故障注入（M6）
+
+| 故障 | 注入方式 | 期望 |
+|---|---|---|
+| 断网 | 采集进程内置的故障开关（`TICKTRACE_FAULT` 控制文件）强制关闭 socket；或用 `pfctl` 屏蔽 OKX 地址（需要管理员权限，备选） | 自动重连，断档由 REST 补齐，最终完整率 100% |
+| 杀采集进程 | `kill -9`，然后由 supervisor 重启 | `.part` 封存，断档补齐，不重复 |
+| 停 ClickHouse | `docker compose stop clickhouse` 若干分钟 | 内存缓冲加重放日志，恢复后补齐，不重复 |
+| 注入乱序、重复、缺失报文 | 故障开关在处理入口重排、复制或丢弃报文 | 乱序和重复被计数且最终不重复；缺失被检测并补齐 |
+
+每次注入都记录：是否有丢失、是否有重复、恢复耗时。结果写入 `results/fault_injection/`。
+
+## §12 设计参考
+
+| 设计点 | 参考 |
+|---|---|
+| 异步队列攒批、按条数或时间出批、重试 | `bmoscon/cryptofeed` 的 `backends/backend.py`、`backends/clickhouse.py` |
+| 缺列、空值、跳变、复权因子缺失检查 | `microsoft/qlib` 的 `scripts/check_data_health.py` |
+| 成交条件、排队位置、双时间戳 | `nkaz001/hftbacktest` 文档 `order_fill`、`data`、`latency_models` |
+| A 股撮合：涨跌停、无量、成交量占比、滑点 | `ricequant/rqalpha` 的 `rqalpha_mod_sys_simulation` |
+| 最小事件引擎 | `vnpy/vnpy` 的 `vnpy/event/engine.py` |
+| 回测与实盘共用组件 | `nautechsystems/nautilus_trader` 的架构文档 |
+
+以上只参考设计，代码全部自己实现，不引入这些库作为依赖。

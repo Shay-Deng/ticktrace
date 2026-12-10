@@ -1,0 +1,89 @@
+[project]
+name = "ticktrace"
+version = "0.1.0"
+description = "行情数据管道、数据质量检查与事件驱动回测/模拟撮合系统"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "baostock>=0.9.4",
+    "clickhouse-connect>=1.14.0",
+    "httpx>=0.29.0",
+    "prometheus-client>=0.26.0",
+    "pyyaml>=6.0.4",
+    "websockets>=17.4",
+]
+
+[project.scripts]
+ticktrace = "ticktrace.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170.40",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "types-pyyaml>=6.0.12.20261206",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+# 探针脚本是 M0 核实外部数据源时的原样留档，不按项目规范改写
+extend-exclude = ["scripts/probes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "N", "C4", "PT", "DTZ"]
+ignore = [
+    # 中文注释和文档字符串里的全角标点
+    "RUF001", "RUF002", "RUF003",
+    # 魔法数字在行情和撮合代码里大量出现（如 10**8），用常量命名反而降低可读性
+    "PLR2004",
+    "PLR0913",
+    "PLR0912",
+    "PLR0915",
+    "PLR0911",
+    "PLR0917",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLC0415"]
+"scripts/**" = ["PLC0415"]
+# 命令行按子命令延迟导入，避免每次启动都加载 ClickHouse、websockets 等重依赖
+"src/ticktrace/cli.py" = ["PLC0415"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]
+warn_unreachable = true
+exclude = ["scripts/probes/"]
+
+[[tool.mypy.overrides]]
+module = ["baostock", "baostock.*", "clickhouse_connect", "clickhouse_connect.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: 需要运行中的 ClickHouse（TICKTRACE_CH_* 环境变量）",
+    "network: 需要访问外网（OKX、baostock）",
+]
+addopts = "-m 'not integration and not network'"
+
+[tool.coverage.run]
+source = ["ticktrace"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

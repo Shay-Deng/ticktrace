@@ -1,0 +1,40 @@
+# 持续集成：ruff、mypy strict、pytest 与覆盖率、ClickHouse 集成测试、回测确定性（plan M0、M4）
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=ticktrace --cov-report=term --cov-fail-under=80
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        env:
+          CLICKHOUSE_DB: ticktrace
+          CLICKHOUSE_USER: ticktrace
+          CLICKHOUSE_PASSWORD: ticktrace
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "clickhouse-client --user ticktrace --password ticktrace --query 'SELECT 1'"
+          --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ticktrace db migrate
+      - run: uv run pytest -m integration

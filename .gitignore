@@ -1,0 +1,17 @@
+# 行情数据、原始层、运行产物（体积大，不进仓库）
+/data/
+/runs/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+# 部署运行时目录
+/deploy/airflow/logs/
+/deploy/.env
+.DS_Store

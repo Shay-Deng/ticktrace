@@ -1,0 +1,9 @@
+# 抓取采集进程与导出器的指标（design §9）。告警规则在 M6 加入 rules/ 目录。
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: ticktrace-collector
+    static_configs:
+      - targets: ["host.docker.internal:9108"]
