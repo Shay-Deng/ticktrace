@@ -1,0 +1,71 @@
+# 采集链路告警规则（design §9、§10）。阈值对应 §10 的服务目标值；只在本机 Prometheus 页面查看，不外发通知。
+groups:
+  - name: ticktrace-collector
+    rules:
+      - alert: CollectorDown
+        expr: up{job="ticktrace-collector"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 采集进程的指标端点无法访问超过 2 分钟
+
+      - alert: WebSocketDisconnected
+        expr: ticktrace_ws_connected == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "WebSocket 连接 {{ $labels.conn }} 断开超过 1 分钟（目标：断线恢复 P99 ≤ 10 秒）"
+
+      - alert: NoTradeMessages
+        expr: sum(rate(ticktrace_ws_messages_total{channel="trades-all"}[5m])) == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 5 分钟内没有收到任何逐笔成交推送
+
+      - alert: LatencyP99High
+        expr: histogram_quantile(0.99, sum by (le, inst) (rate(ticktrace_latency_ms_bucket{channel="trades-all"}[10m]))) > 1000
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.inst }} 采集延迟 P99 超过 1,000 ms（§10 目标），当前 {{ $value | humanize }} ms"
+
+      - alert: QueueDropping
+        expr: increase(ticktrace_queue_dropped_total[5m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 处理队列已满，消息从内存丢弃（原始层已保存，会从重放日志补回）
+
+      - alert: ClickHouseInsertErrors
+        expr: sum by (table) (increase(ticktrace_ch_insert_errors_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "写入 ClickHouse 表 {{ $labels.table }} 失败（批次会退避重试）"
+
+      - alert: ClickHouseBacklog
+        expr: max by (table) (ticktrace_ch_pending_batches) > 50
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "表 {{ $labels.table }} 积压超过 50 批持续 5 分钟（上限 200 批，超出后写入重放日志）"
+
+      - alert: GapNotFilled
+        expr: >
+          sum by (inst) (increase(ticktrace_gap_missing_trades_total[1h]))
+          - sum by (inst) (increase(ticktrace_gap_filled_trades_total[1h])) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.inst }} 近 1 小时有断档未补齐（每日对账会用归档兜底）"
+
+      - alert: BookCheckFailed
+        expr: sum by (inst, type) (increase(ticktrace_book_checks_total{result="fail"}[10m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.inst }} 订单簿 {{ $labels.type }} 校验不一致（目标通过率 ≥ 99.99%，会触发重同步）"
+
+      - alert: FrequentBookResync
+        expr: sum by (inst) (increase(ticktrace_book_resync_total[10m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.inst }} 10 分钟内订单簿重同步超过 5 次"

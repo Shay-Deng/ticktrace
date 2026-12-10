@@ -1,0 +1,9 @@
+# 从文件加载仪表盘（design §9）
+apiVersion: 1
+providers:
+  - name: ticktrace
+    folder: TickTrace
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards
