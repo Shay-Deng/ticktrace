@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -127,9 +127,22 @@ def test_long_wake_splits_periods_and_open_period() -> None:
 
 
 def test_window_filter_min_minutes_and_caps(log: Path) -> None:
+    # 窗口从睡眠中间开始：事件只算窗口内的，睡眠时段仍按真实起点给出（不会被窗口截成维护性入睡）
     out = run(log, start=datetime(2026, 12, 11, 12, tzinfo=UTC))
     assert out["counts"] == {"sleep": 0, "wake": 1, "darkwake": 0}
+    [p] = out["asleep_periods"]
+    assert (p["start"], p["end"], p["sleep_reason"]) == (
+        "2026-12-11T00:38:04Z",
+        "2026-12-11T15:21:56Z",
+        "Clamshell Sleep",
+    )
+    # 窗口在开盖之后：没有重叠的睡眠时段
+    after = datetime(2026, 12, 11, 15, 30, tzinfo=UTC)
+    out = run(log, start=after, end=after + timedelta(minutes=30))
     assert out["asleep_periods"] == []
+    # 窗口在睡眠中途结束：end 为 null
+    out = run(log, end=datetime(2026, 12, 11, 3, tzinfo=UTC))
+    assert out["asleep_periods"][-1]["end"] is None
     out = run(log, min_minutes=1000)
     assert out["asleep_periods"] == []
     assert out["short_periods_omitted"] == 1

@@ -44,6 +44,7 @@ USER_FIXABLE = {
     69: "ARGUMENT_OUT_OF_BOUND",
     70: "CANNOT_CONVERT_TYPE",
     179: "MULTIPLE_EXPRESSIONS_FOR_ALIAS",
+    181: "ILLEGAL_FINAL",
     184: "ILLEGAL_AGGREGATION",
     215: "NOT_AN_AGGREGATE",
     352: "AMBIGUOUS_COLUMN_NAME",
@@ -53,6 +54,21 @@ CH_TIMEOUT = frozenset({159, 160})
 CH_MEMORY = 241
 CH_READONLY = 164
 MAX_MESSAGE = 300
+# 常见错误附一句改法，省得调用方反复试错（值班 Agent 的轨迹里这几类占了大部分失败调用）
+ISO_LITERAL = re.compile(r"'\d{4}-\d{2}-\d{2}T[\d:.]+Z?'")
+HINTS = {
+    181: "只有 sql_schema 里 final 为 true 的表（ReplacingMergeTree）能加 FINAL，这张表去掉 FINAL。",
+    47: "列名或函数名不对，用 sql_schema 查列名。",
+    16: "列名不对，用 sql_schema 查列名。",
+}
+TIME_HINT = "时间字面量写成 '2026-12-11 00:00:00'（UTC，空格分隔，不带 T 和 Z）。"
+
+
+def hint_for(code: int, message: str) -> str:
+    hints = [HINTS[code]] if code in HINTS else []
+    if ISO_LITERAL.search(message):
+        hints.append(TIME_HINT)
+    return ("改法：" + " ".join(hints)) if hints else ""
 
 
 class SqlDatabase(Protocol):
@@ -90,7 +106,9 @@ def from_db_error(exc: ApiError, timeout: int, max_memory: int) -> AgentToolErro
         log.warning("只读连接拦下了解析层放过的写操作：%s", cause)
         return AgentToolError(SQL_REJECTED, "数据库拒绝了写操作：只能执行只读查询")
     if code in USER_FIXABLE:
-        return AgentToolError(SQL_ERROR, f"{USER_FIXABLE[code]}：{clean_message(str(cause))}")
+        msg = clean_message(str(cause))
+        hint = hint_for(code, msg)
+        return AgentToolError(SQL_ERROR, f"{USER_FIXABLE[code]}：{msg}" + (f"。{hint}" if hint else ""))
     log.error("run_sql 遇到 ClickHouse 错误 %s：%s", code, cause)
     return AgentToolError(SQL_ERROR, f"查询失败（ClickHouse 错误码 {code}）")
 
@@ -146,20 +164,30 @@ class SqlRunner:
         }
 
     def schema(self) -> dict[str, Any]:
-        """白名单表的列名和类型（直接查 system.columns，不经过解析层）。"""
+        """白名单表的列名、类型和表引擎（直接查 system.columns、system.tables，不经过解析层）。"""
         try:
             _, rows = self.db.query_columns(
-                "SELECT table, name, type FROM system.columns "
-                "WHERE database = {db:String} AND has({tables:Array(String)}, table) "
-                "ORDER BY table, position",
+                "SELECT c.table, c.name, c.type, t.engine FROM system.columns AS c "
+                "LEFT JOIN system.tables AS t ON t.database = c.database AND t.name = c.table "
+                "WHERE c.database = {db:String} AND has({tables:Array(String)}, c.table) "
+                "ORDER BY c.table, c.position",
                 {"db": self.database, "tables": sorted(self.allowed)},
                 {"max_execution_time": self.timeout},
             )
         except ApiError as exc:
             raise from_db_error(exc, self.timeout, self.max_memory) from exc
         tables: dict[str, list[list[str]]] = {}
-        for table, name, typ in rows:
+        final: set[str] = set()
+        for table, name, typ, engine in rows:
             tables.setdefault(str(table), []).append([str(name), str(typ)])
+            if "ReplacingMergeTree" in str(engine):
+                final.add(str(table))
         if not tables:
             raise AgentToolError(INTERNAL, "没有读到任何表结构")
-        return {"database": self.database, "tables": tables}
+        return {
+            "database": self.database,
+            "tables": tables,
+            "final": sorted(final),
+            "note": "final 里的表是 ReplacingMergeTree，按唯一键去重要加 FINAL；其他表不能加 FINAL。"
+            "时间列是 UTC，字面量写成 '2026-12-11 00:00:00'。",
+        }
