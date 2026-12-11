@@ -43,11 +43,25 @@ def _relative(script: str) -> str:
         return Path(script).name if Path(script).is_absolute() else script
 
 
+def _clean_arg(arg: str) -> str:
+    """命令行参数里的本机路径：仓库内的记成相对路径，家目录下的记成 ~，结果文件里不出现本机用户名。"""
+    if not arg.startswith("/"):
+        return arg
+    p = Path(arg)
+    for base, prefix in ((Path.cwd(), ""), (Path.home(), "~/")):
+        try:
+            rel = p.resolve().relative_to(base.resolve()).as_posix()
+        except ValueError:
+            continue
+        return prefix + rel if prefix or rel != "." else "."
+    return arg
+
+
 def write_result(path: Path, script: str, payload: dict[str, Any]) -> Path:
     """写结果文件：附带脚本名、命令行、git 版本、运行环境和 UTC 时间。"""
     doc = {
         "script": _relative(script),
-        "argv": sys.argv[1:],
+        "argv": [_clean_arg(a) for a in sys.argv[1:]],
         "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "git": git_state(),
         "env": environment(),
