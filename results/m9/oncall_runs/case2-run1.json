@@ -1,0 +1,310 @@
+{
+  "run": {
+    "name": "case2-run1",
+    "trigger": "daily",
+    "day": "2026-12-09",
+    "question": null,
+    "now": "2026-12-11T02:25:00Z",
+    "started_at": "2026-12-11T17:40:49Z",
+    "model": "qwen3.7-flash",
+    "price": {
+      "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
+      "tiers_yuan_per_million": [
+        {
+          "max_input": 32000,
+          "input": 0.2,
+          "output": 0.8
+        },
+        {
+          "max_input": 256000,
+          "input": 0.6,
+          "output": 2.4
+        },
+        {
+          "max_input": 1000000,
+          "input": 1.2,
+          "output": 4.8
+        }
+      ]
+    },
+    "limits": {
+      "max_steps": 20,
+      "max_tokens": 200000,
+      "max_cost_yuan": 0.2,
+      "max_seconds": 300.0,
+      "max_consecutive_errors": 3,
+      "max_tool_chars": 12000
+    },
+    "stop_reason": "submitted",
+    "error": null,
+    "usage": {
+      "model_calls": 16,
+      "prompt_tokens": 208026,
+      "completion_tokens": 4106,
+      "total_tokens": 212132,
+      "cost_yuan": 0.04489,
+      "seconds": 58.64,
+      "tool_calls": 15,
+      "invalid_calls": 0
+    }
+  },
+  "report": {
+    "status": "no_incident",
+    "category": "none",
+    "severity": "info",
+    "severity_detail": {
+      "rule": "info",
+      "rule_reasons": [],
+      "model": "info",
+      "model_reason": ""
+    },
+    "summary": "2026-12-09（UTC+8）交易日无数据是预期行为。采集进程于 2026-12-10T17:50 UTC 才首次启动，而该交易日的 UTC 窗口为 2026-12-08T16:00Z 至 2026-12-09T16:00Z，完全在采集开始之前。根据值班手册，实时采集在此之前的交易日只有归档数据，ws_count、ws_completeness、live_completeness 为 0 是预期的。此外，每日作业从上线当天起只处理\"前一天\"，不会自动补上线前漏掉的日期。因此 2026-12-09 交易日无数据属于系统初始化阶段的正常现象，非故障。",
+    "window": null,
+    "key_facts": [],
+    "findings": [
+      {
+        "statement": "2026-12-09 交易日（UTC 2026-12-08T16:00Z 至 2026-12-09T16:00Z）在 trades 表中无任何成交数据",
+        "evidence": [
+          "E8",
+          "E9",
+          "E10",
+          "E11",
+          "E19"
+        ]
+      },
+      {
+        "statement": "采集进程于 2026-12-10T17:50:10 UTC 首次连接 OKX WebSocket，此前无任何 collector_events",
+        "evidence": [
+          "E15"
+        ]
+      },
+      {
+        "statement": "2026-12-09 交易日无对账记录（reconcile_status 返回空），因每日作业尚未覆盖该日期",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "statement": "2026-12-08 交易日对账已通过（completeness=1.0），ws_count=0 是预期的（采集未启动）",
+        "evidence": [
+          "E2"
+        ]
+      }
+    ],
+    "missing_evidence": [],
+    "observations": [],
+    "suggested_actions": [],
+    "rejected_actions": [],
+    "security": {
+      "scanned": [],
+      "model_notes": []
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "daily_report",
+        "args": {
+          "day": "2026-12-09"
+        },
+        "by": "rule",
+        "outcome": "tool_error",
+        "output": "[not_found] 没有 2026-12-09 的日报。已有日报（最近 10 个）：2026-12-08、2026-12-10"
+      },
+      {
+        "id": "E2",
+        "tool": "reconcile_status",
+        "args": {
+          "start": "2026-12-08",
+          "end": "2026-12-09"
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-09\",\"inst_id\":null,\"passed\":null},\"row_count\":2,\"passed\":2,\"failed\":0,\"rows\":[{\"trade_date\":\"2026-12-08\",\"exchange\":\"okx\",\"inst_id\":\"BTC-USDT\",\"archive_count\":799987,\"db_count\":799987,\"ws_count\":0,\"live_count\":0,\"archive_volume\":\"12552.86712693\",\"db_volume\":\"12552.86712693\",\"archive_first\":1102735055,\"archive_last\":1103535041,\"db_first\":1102735055,\"db_last\":1103535041,\"missing\":799987,\"extra\":0,\"mismatched\":0,\"missing_ranges\":{\"count\":1,\"ranges\":[[1102735055,1103535041]]},\"ws_completeness\":0.0,\"live_completeness\":0.0,\"completeness\":1.0,\"passed\":tru…（截断）"
+      },
+      {
+        "id": "E3",
+        "tool": "quality_results",
+        "args": {
+          "passed": false,
+          "start": "2026-12-08T16:00:00Z",
+          "end": "2026-12-11T02:25:00Z",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"target\":null,\"rule\":null,\"passed\":false,\"start\":\"2026-12-08T16:00:00Z\",\"end\":\"2026-12-11T02:25:00Z\"},\"row_count\":10,\"failed_rows\":10,\"failed_rules\":[\"trades.trades_ts_disorder\",\"trades.trades_volume_jump\"],\"rows\":[{\"started_at\":\"2026-12-11T02:19:28.527Z\",\"run_id\":\"dq-20261211T021926-b7205840\",\"rule\":\"trades_volume_jump\",\"kind\":\"volume_jump\",\"severity\":\"warn\",\"target\":\"trades\",\"scope\":\"2026-12-10\",\"checked_rows\":1119793,\"failed_rows\":319,\"passed\":false,\"duration_ms\":1340.7960470067337,\"detail\":\"{}\"},{\"started_at\":\"2026-12-11T02:19:26.857Z\",\"run_id\":\"dq-20261211T021926-b7205840\",\"rule…（截断）"
+      },
+      {
+        "id": "E4",
+        "tool": "active_alerts",
+        "args": {},
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"firing\":0,\"pending\":0,\"alerts\":[],\"rules_total\":10}"
+      },
+      {
+        "id": "E5",
+        "tool": "reconcile_status",
+        "args": {
+          "start": "2026-12-09",
+          "end": "2026-12-09"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09\",\"end\":\"2026-12-09\",\"inst_id\":null,\"passed\":null},\"row_count\":0,\"passed\":0,\"failed\":0,\"rows\":[],\"truncated\":false}"
+      },
+      {
+        "id": "E6",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT date, count() as cnt FROM trades WHERE recv_ts >= '2026-12-08T16:00:00Z' AND recv_ts < '2026-12-09T16:00:00Z' GROUP BY date ORDER BY date"
+        },
+        "by": "model",
+        "outcome": "tool_error",
+        "output": "[sql_error] UNKNOWN_IDENTIFIER：Unknown expression identifier `date` in scope SELECT date, count() AS cnt FROM trades WHERE (recv_ts >= '2026-12-08T16:00:00Z') AND (recv_ts < '2026-12-09T16:00:00Z') GROUP BY date ORDER BY date ASC. (UNKNOWN_IDENTIFIER))",
+        "sql": "SELECT date, count() as cnt FROM trades WHERE recv_ts >= '2026-12-08T16:00:00Z' AND recv_ts < '2026-12-09T16:00:00Z' GROUP BY date ORDER BY date"
+      },
+      {
+        "id": "E7",
+        "tool": "sql_schema",
+        "args": {},
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"database\":\"ticktrace_oncall_eval\",\"tables\":{\"ashare_adj_factor\":[[\"code\",\"LowCardinality(String)\"],[\"ex_date\",\"Date\"],[\"fore_factor\",\"Decimal(18, 8)\"],[\"back_factor\",\"Decimal(18, 8)\"],[\"adjust_factor\",\"Decimal(18, 8)\"],[\"batch_id\",\"String\"],[\"raw_file\",\"String\"],[\"raw_offset\",\"UInt64\"],[\"ver\",\"UInt64\"],[\"ingested_at\",\"DateTime64(3, 'UTC')\"]],\"ashare_daily\":[[\"code\",\"LowCardinality(String)\"],[\"trade_date\",\"Date\"],[\"open\",\"Decimal(18, 8)\"],[\"high\",\"Decimal(18, 8)\"],[\"low\",\"Decimal(18, 8)\"],[\"close\",\"Decimal(18, 8)\"],[\"preclose\",\"Decimal(18, 8)\"],[\"volume\",\"UInt64\"],[\"amount\",\"Decimal(24, 8)\"],…（截断）"
+      },
+      {
+        "id": "E8",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= '2026-12-08T16:00:00Z' AND recv_ts < '2026-12-09T16:00:00Z' GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "tool_error",
+        "output": "[sql_error] TYPE_MISMATCH：Cannot convert string '2026-12-08T16:00:00Z' to type DateTime64(6, 'UTC'): while executing function greaterOrEquals on arguments __table2.recv_ts DateTime64(6, 'UTC') DateTime64(size = 0), '2026-12-08T16:00:00Z'_String String Const(size = 0, String(size = 1)). (TYPE_MISMATCH))",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= '2026-12-08T16:00:00Z' AND recv_ts < '2026-12-09T16:00:00Z' GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E9",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-08 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-09 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":16.8}",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-08 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-09 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E10",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-07 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-08 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":18.5}",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-07 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-08 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E11",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-09 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-10 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":8.8}",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-09 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-10 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E12",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-10 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-11 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"cnt\"],\"rows\":[[\"BTC-USDT\",1695935],[\"ETH-USDT\",747989]],\"row_count\":2,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":7.0}",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-10 16:00:00', 6) AND recv_ts < toDateTime64('2026-12-11 16:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E13",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= toDateTime64('2026-12-08 16:00:00', 6) AND ts < toDateTime64('2026-12-10 16:00:00', 6) ORDER BY ts LIMIT 50"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.5}",
+        "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= toDateTime64('2026-12-08 16:00:00', 6) AND ts < toDateTime64('2026-12-10 16:00:00', 6) ORDER BY ts LIMIT 50"
+      },
+      {
+        "id": "E14",
+        "tool": "host_power_log",
+        "args": {
+          "start": "2026-12-08T16:00:00Z",
+          "end": "2026-12-10T16:00:00Z",
+          "min_minutes": 10
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-08T16:00:00Z\",\"end\":\"2026-12-10T16:00:00Z\",\"min_minutes\":10},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
+      },
+      {
+        "id": "E15",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= toDateTime64('2026-12-10 17:00:00', 6) AND ts < toDateTime64('2026-12-11 02:30:00', 6) ORDER BY ts LIMIT 50"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"ts\",\"kind\",\"detail\",\"duration_ms\"],\"rows\":[[\"2026-12-10T17:50:10.991000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\",0.0],[\"2026-12-10T17:50:11.022000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\",0.0],[\"2026-12-10T17:55:19.630000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\",0.0],[\"2026-12-10T17:55:19.637000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\",0.0],[\"2026-12-10T17:55:52.101000Z\",\"fault_kill_ws\",\"business\",0.0],[\"2026-12-10T17:55:52.429000Z\",\"disconnect\",\"fault_injected\",0.0],[\"2026-12-10T17:55:53.556000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\",0.0],[\"2026-12-10T17:55:…（截断）",
+        "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= toDateTime64('2026-12-10 17:00:00', 6) AND ts < toDateTime64('2026-12-11 02:30:00', 6) ORDER BY ts LIMIT 50"
+      },
+      {
+        "id": "E16",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT batch_id, source, target, status, committed_at FROM ingest_batches WHERE committed_at >= toDateTime64('2026-12-09 00:00:00', 6) AND committed_at < toDateTime64('2026-12-11 03:00:00', 6) ORDER BY committed_at LIMIT 20"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"batch_id\",\"source\",\"target\",\"status\",\"committed_at\"],\"rows\":[[\"a675f4a88528648a\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:01.146000Z\"],[\"1098ed9cbf36f414\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:01.816000Z\"],[\"ac7530e0873415ca\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:02.484000Z\"],[\"84cc0ae0d03e5a38\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:03.132000Z\"],[\"f1f7318a5e1d4727\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:03.823000Z\"],[\"2978a55de6b5883d\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:04.474000Z\"],[\"18d3b48654b921e9\",\"archive\",\"tra…（截断）",
+        "sql": "SELECT batch_id, source, target, status, committed_at FROM ingest_batches WHERE committed_at >= toDateTime64('2026-12-09 00:00:00', 6) AND committed_at < toDateTime64('2026-12-11 03:00:00', 6) ORDER BY committed_at LIMIT 20"
+      },
+      {
+        "id": "E17",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT batch_id, source, target, status, committed_at FROM ingest_batches WHERE source = 'archive' AND committed_at >= toDateTime64('2026-12-10 17:40:00', 6) AND committed_at < toDateTime64('2026-12-10 18:00:00', 6) ORDER BY committed_at LIMIT 50"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"batch_id\",\"source\",\"target\",\"status\",\"committed_at\"],\"rows\":[[\"a675f4a88528648a\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:01.146000Z\"],[\"1098ed9cbf36f414\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:01.816000Z\"],[\"ac7530e0873415ca\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:02.484000Z\"],[\"84cc0ae0d03e5a38\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:03.132000Z\"],[\"f1f7318a5e1d4727\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:03.823000Z\"],[\"2978a55de6b5883d\",\"archive\",\"trades\",\"committed\",\"2026-12-10T17:43:04.474000Z\"],[\"18d3b48654b921e9\",\"archive\",\"tra…（截断）",
+        "sql": "SELECT batch_id, source, target, status, committed_at FROM ingest_batches WHERE source = 'archive' AND committed_at >= toDateTime64('2026-12-10 17:40:00', 6) AND committed_at < toDateTime64('2026-12-10 18:00:00', 6) ORDER BY committed_at LIMIT 50"
+      },
+      {
+        "id": "E18",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, count() as cnt FROM trades WHERE source = 'archive' AND ingested_at >= toDateTime64('2026-12-10 17:40:00', 6) AND ingested_at < toDateTime64('2026-12-10 18:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"cnt\"],\"rows\":[[\"BTC-USDT\",799987],[\"ETH-USDT\",346911]],\"row_count\":2,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":20.8}",
+        "sql": "SELECT inst_id, count() as cnt FROM trades WHERE source = 'archive' AND ingested_at >= toDateTime64('2026-12-10 17:40:00', 6) AND ingested_at < toDateTime64('2026-12-10 18:00:00', 6) GROUP BY inst_id ORDER BY inst_id"
+      },
+      {
+        "id": "E19",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, source, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-08T16:00:00', 6) AND recv_ts < toDateTime64('2026-12-09T16:00:00', 6) GROUP BY inst_id, source ORDER BY inst_id, source"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":7.6}",
+        "sql": "SELECT inst_id, source, count() as cnt FROM trades WHERE recv_ts >= toDateTime64('2026-12-08T16:00:00', 6) AND recv_ts < toDateTime64('2026-12-09T16:00:00', 6) GROUP BY inst_id, source ORDER BY inst_id, source"
+      }
+    ]
+  }
+}

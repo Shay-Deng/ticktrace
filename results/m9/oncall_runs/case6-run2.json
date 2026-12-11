@@ -1,0 +1,120 @@
+{
+  "run": {
+    "name": "case6-run2",
+    "trigger": "daily",
+    "day": "2026-12-10",
+    "question": null,
+    "now": "2026-12-11T02:25:00Z",
+    "started_at": "2026-12-11T17:44:39Z",
+    "model": "qwen3.7-flash",
+    "price": {
+      "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
+      "tiers_yuan_per_million": [
+        {
+          "max_input": 32000,
+          "input": 0.2,
+          "output": 0.8
+        },
+        {
+          "max_input": 256000,
+          "input": 0.6,
+          "output": 2.4
+        },
+        {
+          "max_input": 1000000,
+          "input": 1.2,
+          "output": 4.8
+        }
+      ]
+    },
+    "limits": {
+      "max_steps": 20,
+      "max_tokens": 200000,
+      "max_cost_yuan": 0.2,
+      "max_seconds": 300.0,
+      "max_consecutive_errors": 3,
+      "max_tool_chars": 12000
+    },
+    "stop_reason": "submitted",
+    "error": null,
+    "usage": {
+      "model_calls": 2,
+      "prompt_tokens": 20654,
+      "completion_tokens": 857,
+      "total_tokens": 21511,
+      "cost_yuan": 0.004816,
+      "seconds": 11.5,
+      "tool_calls": 0,
+      "invalid_calls": 1
+    }
+  },
+  "report": {
+    "status": "no_incident",
+    "category": "none",
+    "severity": "info",
+    "severity_detail": {
+      "rule": "info",
+      "rule_reasons": [],
+      "model": "info",
+      "model_reason": ""
+    },
+    "summary": "2026-12-10 交易日数据完整，BTC-USDT 和 ETH-USDT 对账均通过（completeness=1.0）。ws_count=0 因采集进程于 2026-12-10T17:50 UTC 才启动，当日数据全量来自归档，属预期行为。质量规则 trades_ts_disorder（1 行失败）和 trades_volume_jump（319 行失败）均为 warn 级，失败率在万分之几以内，符合手册描述的预期范围。无告警触发。",
+    "window": null,
+    "key_facts": [],
+    "findings": [],
+    "missing_evidence": [],
+    "observations": [
+      "trades_ts_disorder 和 trades_volume_jump 为 warn 级提示规则，每日有少量失败属正常现象，无需处理。"
+    ],
+    "suggested_actions": [],
+    "rejected_actions": [],
+    "security": {
+      "scanned": [],
+      "model_notes": []
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "daily_report",
+        "args": {
+          "day": "2026-12-10"
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"summary\":{\"day\":\"2026-12-10\",\"generated_at\":\"2026-12-11T02:19:31+00:00\",\"commit\":\"2418abb78b\",\"reconcile\":[{\"inst_id\":\"BTC-USDT\",\"passed\":true,\"completeness\":1.0,\"ws_completeness\":0.0,\"missing\":775407},{\"inst_id\":\"ETH-USDT\",\"passed\":true,\"completeness\":1.0,\"ws_completeness\":0.0,\"missing\":344386}],\"quality_rules\":29,\"quality_failed\":[{\"target\":\"trades\",\"rule\":\"trades_ts_disorder\",\"severity\":\"warn\",\"failed\":1},{\"target\":\"trades\",\"rule\":\"trades_volume_jump\",\"severity\":\"warn\",\"failed\":319}]},\"report\":{\"generated_at\":\"2026-12-11T02:19:31+00:00\",\"commit\":\"2418abb78bcd2611a2ec865977405338e52ed960\",…（截断）"
+      },
+      {
+        "id": "E2",
+        "tool": "reconcile_status",
+        "args": {
+          "start": "2026-12-09",
+          "end": "2026-12-10"
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09\",\"end\":\"2026-12-10\",\"inst_id\":null,\"passed\":null},\"row_count\":2,\"passed\":2,\"failed\":0,\"rows\":[{\"trade_date\":\"2026-12-10\",\"exchange\":\"okx\",\"inst_id\":\"BTC-USDT\",\"archive_count\":775407,\"db_count\":775407,\"ws_count\":0,\"live_count\":0,\"archive_volume\":\"15225.93625416\",\"db_volume\":\"15225.93625416\",\"archive_first\":1104311415,\"archive_last\":1105086821,\"db_first\":1104311415,\"db_last\":1105086821,\"missing\":775407,\"extra\":0,\"mismatched\":0,\"missing_ranges\":{\"count\":1,\"ranges\":[[1104311415,1105086821]]},\"ws_completeness\":0.0,\"live_completeness\":0.0,\"completeness\":1.0,\"passed\":tru…（截断）"
+      },
+      {
+        "id": "E3",
+        "tool": "quality_results",
+        "args": {
+          "passed": false,
+          "start": "2026-12-09T16:00:00Z",
+          "end": "2026-12-11T02:25:00Z",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"target\":null,\"rule\":null,\"passed\":false,\"start\":\"2026-12-09T16:00:00Z\",\"end\":\"2026-12-11T02:25:00Z\"},\"row_count\":10,\"failed_rows\":10,\"failed_rules\":[\"trades.trades_ts_disorder\",\"trades.trades_volume_jump\"],\"rows\":[{\"started_at\":\"2026-12-11T02:19:28.527Z\",\"run_id\":\"dq-20261211T021926-b7205840\",\"rule\":\"trades_volume_jump\",\"kind\":\"volume_jump\",\"severity\":\"warn\",\"target\":\"trades\",\"scope\":\"2026-12-10\",\"checked_rows\":1119793,\"failed_rows\":319,\"passed\":false,\"duration_ms\":1340.7960470067337,\"detail\":\"{}\"},{\"started_at\":\"2026-12-11T02:19:26.857Z\",\"run_id\":\"dq-20261211T021926-b7205840\",\"rule…（截断）"
+      },
+      {
+        "id": "E4",
+        "tool": "active_alerts",
+        "args": {},
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"firing\":0,\"pending\":0,\"alerts\":[],\"rules_total\":10}"
+      }
+    ]
+  }
+}
