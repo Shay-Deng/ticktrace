@@ -24,6 +24,13 @@ x-airflow: &airflow
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/state/passwords.json
     TICKTRACE_CH_HOST: clickhouse
     TICKTRACE_CH_PORT: "8123"
+    # 值班 Agent（design §15）：工具层经容器网络访问查询服务和 Prometheus；电源日志由宿主机定时导出到 data/host/。
+    # 大模型密钥只从宿主机环境变量传入，不写进任何文件；没有密钥时 oncall 任务跳过
+    TICKTRACE_API_URL: http://api:8000
+    TICKTRACE_PROM_URL: http://prometheus:9090
+    TICKTRACE_HOST_POWER_LOG: /opt/ticktrace/data/host/pmset.log
+    TICKTRACE_REPORTS_DIR: /opt/ticktrace/reports/daily
+    DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
   volumes:
     - ./airflow/dags:/opt/airflow/dags:ro
     - ./airflow/logs:/opt/airflow/logs

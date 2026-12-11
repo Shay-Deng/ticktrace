@@ -1,6 +1,6 @@
 # 在 Claude Code、Claude Desktop 里使用 TickTrace 工具（design §14）
 
-`ticktrace mcp serve` 是一个只读的 MCP 服务（stdio 传输），给智能体提供 12 个工具：行情（K 线、逐笔、A 股日线）、时点正确的股票池和指数名单、日报、质量结果、对账、Prometheus 告警，以及受限的只读 SQL。工具清单和护栏见 `docs/design.md` §14。
+`ticktrace mcp serve` 是一个只读的 MCP 服务（stdio 传输），给智能体提供 13 个工具：行情（K 线、逐笔、A 股日线）、时点正确的股票池和指数名单、日报、质量结果、对账、Prometheus 告警、受限的只读 SQL，以及清洗过的主机睡眠记录（`host_power_log`，design §15.2）。工具清单和护栏见 `docs/design.md` §14。
 
 ## 1 前提
 
@@ -10,6 +10,7 @@
 | 查询服务 `ticktrace api serve` | 行情、对账、质量、股票池、指数名单 | http://127.0.0.1:18000 | `--api-url` 或 `TICKTRACE_API_URL` |
 | Prometheus | `active_alerts` | http://127.0.0.1:19090 | `--prom-url` 或 `TICKTRACE_PROM_URL` |
 | `reports/daily/` | `daily_report` | 仓库里的 `reports/daily` | `--reports-dir` 或 `TICKTRACE_REPORTS_DIR` |
+| 导出的电源日志 | `host_power_log` | 不配置（工具返回 `service_unavailable`） | `--power-log` 或 `TICKTRACE_HOST_POWER_LOG`；导出方法见 `docs/oncall.md` 第 3 节 |
 
 先在另一个终端启动查询服务：
 
@@ -52,7 +53,7 @@ claude mcp add --scope local ticktrace -- uv --directory "$PWD" run ticktrace mc
 }
 ```
 
-重启 Claude Desktop 后，在输入框的工具菜单里能看到 ticktrace 的 12 个工具。
+重启 Claude Desktop 后，在输入框的工具菜单里能看到 ticktrace 的 13 个工具。
 
 ## 4 示例对话
 

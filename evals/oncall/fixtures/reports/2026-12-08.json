@@ -1,0 +1,276 @@
+{
+ "generated_at": "2026-12-10T22:38:01+00:00",
+ "commit": "377969dc4ad888b2301b0278ca99112bb73434dd",
+ "day": "2026-12-08",
+ "window_utc": [
+  "2026-12-07T16:00:00+00:00",
+  "2026-12-08T15:59:59.999000+00:00"
+ ],
+ "reconcile": [
+  {
+   "inst_id": "BTC-USDT",
+   "archive_count": 799987,
+   "db_count": 799987,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "12552.86712693",
+   "db_volume": "12552.86712693",
+   "archive_first": 1102735055,
+   "archive_last": 1103535041,
+   "db_first": 1102735055,
+   "db_last": 1103535041,
+   "missing": 799987,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[1102735055, 1103535041]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-10 22:34:02.877000"
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "archive_count": 346911,
+   "db_count": 346911,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "106813.777165",
+   "db_volume": "106813.777165",
+   "archive_first": 904666564,
+   "archive_last": 905013474,
+   "db_first": 904666564,
+   "db_last": 905013474,
+   "missing": 346911,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[904666564, 905013474]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-10 22:34:04.878000"
+  }
+ ],
+ "trades_by_day": [
+  {
+   "inst_id": "BTC-USDT",
+   "source": "archive",
+   "rows": 799987
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "source": "archive",
+   "rows": 346911
+  }
+ ],
+ "quality": [
+  {
+   "rule": "ashare_adj_factor_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_adj_factor",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_factor_missing",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_missing_column",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 90,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_null_value",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_price_jump",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_volume_jump",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_mismatch",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_missing_column",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 60,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_precision_loss",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_price_jump",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_crossed",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_duplicate_key",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_missing_column",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 45,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_null_value",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_ts_disorder",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_duplicate_key",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_missing_column",
+   "severity": "error",
+   "target": "trades",
+   "checked": 98,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_null_value",
+   "severity": "error",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_price_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_seq_gap",
+   "severity": "error",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_ts_disorder",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5493744,
+   "failed": 1,
+   "passed": 0
+  },
+  {
+   "rule": "trades_volume_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 5040668,
+   "failed": 42023,
+   "passed": 0
+  }
+ ],
+ "window": {
+  "window": {
+   "since": "2026-12-07T16:00:00+00:00",
+   "until": "2026-12-08T15:59:59.999000+00:00"
+  },
+  "trades_by_source": {},
+  "gaps": [],
+  "book_checks": [],
+  "book_resyncs": {},
+  "clock_offset": {
+   "avg_offset_ms": 0.0,
+   "min_rtt_ms": 0.0,
+   "samples": 0
+  },
+  "latency_ms": [],
+  "connection_events": {},
+  "recovery_ms": {
+   "count": 0,
+   "p50": NaN,
+   "p99": NaN,
+   "max": 0.0
+  }
+ }
+}
