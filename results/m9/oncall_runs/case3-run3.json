@@ -5,7 +5,7 @@
     "day": null,
     "question": "GapNotFilled 一直在触发：BTC-USDT 的断档为什么没有补齐？",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T21:34:33Z",
+    "started_at": "2026-12-11T22:19:35Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,18 +40,18 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26231,
-      "completion_tokens": 2640,
-      "total_tokens": 28871,
-      "cost_yuan": 0.007358,
-      "seconds": 26.15,
+      "prompt_tokens": 26695,
+      "completion_tokens": 4926,
+      "total_tokens": 31621,
+      "cost_yuan": 0.00928,
+      "seconds": 44.28,
       "tool_calls": 0,
       "invalid_calls": 0
     }
   },
   "report": {
     "status": "incident",
-    "category": "rule_threshold",
+    "category": "host_sleep",
     "severity": "warning",
     "severity_detail": {
       "rule": "warning",
@@ -61,7 +61,7 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "GapNotFilled 告警因规则未考虑归档兜底而持续误报。主机合盖睡眠 2026-12-11T00:38:04Z~15:21:56Z 导致采集中断，产生两个断档（共 320,579 个编号），REST 补档仅覆盖 200,000 笔。但 2026-12-10 交易日对账已通过（completeness=1.0），数据由官方归档兜底补齐。告警规则应改为：对账通过后不再将已归档补齐的断档视为未处理。",
+    "summary": "BTC-USDT 存在两个未通过 REST 补齐的断档（一个 open/error 缺 35665 笔，一个 partial/rest 缺 84914 笔中剩余未补），由主机合盖睡眠导致。主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间 Clamshell Sleep，采集进程暂停，WebSocket 连接断开产生断档。REST 补档尝试失败（fill_method=error 和 partial）。虽然次日对账已通过官方归档兜底（completeness=1.0，passed=true），但断档本身未通过实时补档机制补齐，符合 incident 定义。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T15:21:56Z"
@@ -70,23 +70,31 @@
       {
         "name": "主机睡眠时长",
         "value": 14.73,
-        "unit": "hours",
+        "unit": "小时",
         "evidence": [
           "E7"
         ]
       },
       {
-        "name": "断档总缺失编号",
-        "value": 320579,
-        "unit": "ids",
+        "name": "未补齐断档数量",
+        "value": 2,
+        "unit": "个",
         "evidence": [
           "E5"
         ]
       },
       {
-        "name": "REST 已补笔数",
-        "value": 200000,
-        "unit": "rows",
+        "name": "open/error 断档缺失笔数",
+        "value": 35665,
+        "unit": "笔",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "name": "partial/rest 断档剩余缺失笔数",
+        "value": 84914,
+        "unit": "笔",
         "evidence": [
           "E5"
         ]
@@ -94,44 +102,46 @@
       {
         "name": "对账完整率",
         "value": 1.0,
+        "unit": "%",
         "evidence": [
           "E1"
-        ]
-      },
-      {
-        "name": "告警当前值",
-        "value": 84914.0,
-        "evidence": [
-          "E3"
         ]
       }
     ],
     "findings": [
       {
-        "statement": "主机合盖睡眠 14.73 小时导致采集中断，产生两个未完全补齐的断档",
-        "evidence": [
-          "E5",
-          "E6",
-          "E7"
-        ]
-      },
-      {
-        "statement": "REST 补档受 OKX 限制，partial 断档仅补 200,000 笔（上限），open/error 断档补档过程出错",
+        "statement": "BTC-USDT 有两个未通过 REST 补齐的断档：一个 status=open fill_method=error 缺 35665 笔已补 0 笔，一个 status=partial fill_method=rest 缺 284914 笔中已补 200000 笔剩余 84914 笔",
         "evidence": [
           "E5"
         ]
       },
       {
-        "statement": "2026-12-10 交易日对账已通过，completeness=1.0，数据由官方归档兜底补齐",
+        "statement": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，时长 14.73 小时，采集进程在此期间暂停",
         "evidence": [
-          "E1"
+          "E7"
         ]
       },
       {
-        "statement": "GapNotFilled 告警值 84914 来自 gaps 表残留记录，但实际数据完整，属规则未考虑归档兜底的误报",
+        "statement": "collector_events 显示 2026-12-11T00:38:34Z 开始 gaierror 断线，2026-12-11T15:22:01Z 才 recovered，与睡眠时间吻合",
         "evidence": [
-          "E3",
-          "E5",
+          "E6"
+        ]
+      },
+      {
+        "statement": "BTC-USDT 和 ETH-USDT 在 2026-12-11T01:00:00Z 到 2026-12-11T15:00:00Z 之间没有 ws 成交，证实采集中断",
+        "evidence": [
+          "E4"
+        ]
+      },
+      {
+        "statement": "GapNotFilled 告警正在触发，当前值 84914.0，对应 partial 断档剩余未补笔数",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "statement": "2026-12-10 交易日的对账 passed=true，completeness=1.0，归档数据已兜底补齐所有缺失",
+        "evidence": [
           "E1"
         ]
       }
@@ -140,12 +150,8 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "修复 GapNotFilled 告警规则：在判断断档是否未补齐时，先查 reconcile_daily 对应交易日的 completeness，若为 1.0 则不应触发告警；或在每日对账通过后自动将已归档补齐的 gaps 标记为 filled。",
-        "risk": "低，仅调整告警评估逻辑"
-      },
-      {
-        "reason": "保持笔记本接电源并关闭合盖睡眠，避免后续采集中断。",
-        "risk": "无"
+        "reason": "避免后续类似情况，保持笔记本接电源并关闭合盖睡眠功能，确保采集进程持续运行",
+        "risk": "低"
       }
     ],
     "rejected_actions": [],
@@ -207,7 +213,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.9}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":6.6}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {

@@ -5,7 +5,7 @@
     "day": null,
     "question": "GapNotFilled 一直在触发：BTC-USDT 的断档为什么没有补齐？",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T21:34:02Z",
+    "started_at": "2026-12-11T22:18:46Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,18 +40,18 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26951,
-      "completion_tokens": 3179,
-      "total_tokens": 30130,
-      "cost_yuan": 0.007933,
-      "seconds": 30.54,
+      "prompt_tokens": 26401,
+      "completion_tokens": 5252,
+      "total_tokens": 31653,
+      "cost_yuan": 0.009482,
+      "seconds": 48.75,
       "tool_calls": 0,
       "invalid_calls": 0
     }
   },
   "report": {
     "status": "incident",
-    "category": "host_sleep",
+    "category": "gap_fill_incomplete",
     "severity": "warning",
     "severity_detail": {
       "rule": "warning",
@@ -61,7 +61,7 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "GapNotFilled 告警触发是因为主机合盖睡眠（Clamshell Sleep）从 2026-12-11T00:38:04Z 持续到 2026-12-11T15:21:56Z（14.73 小时），采集进程暂停导致 BTC-USDT 产生两个未补齐断档：一个 open/error（35665 笔，补档出错）、一个 partial/rest（284914 笔，REST 补档达 20 万笔上限，剩余 84914 笔未补）。告警值 84914.0 即为 partial 断档剩余未补笔数。这些断档将在次日每日对账时用官方归档补齐，数据不会丢失。建议保持接电源并关闭合盖睡眠以避免此类中断。",
+    "summary": "BTC-USDT 存在两个未补齐的断档（一个 status=open fill_method=error 缺 35,665 笔，一个 status=partial fill_method=rest 缺 284,914 笔已补 200,000 笔达到 REST 上限），导致 GapNotFilled 告警持续触发。根本原因是主机合盖睡眠（Clamshell Sleep）14.73 小时导致采集中断，唤醒后 REST 补档未能完全补齐。但 2026-12-10 交易日的对账已通过官方归档兜底补齐（completeness=1.0, passed=true），实际数据完整性不受影响。gaps 表状态未随对账更新为 filled 是告警持续触发的直接原因。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T15:21:56Z"
@@ -73,60 +73,60 @@
         "unit": "小时"
       },
       {
-        "name": "主机睡眠起止",
-        "value": "2026-12-11T00:38:04Z → 2026-12-11T15:21:56Z"
-      },
-      {
-        "name": "open/error 断档缺失笔数",
+        "name": "open 断档缺失笔数",
         "value": 35665,
         "unit": "笔"
       },
       {
-        "name": "partial/rest 断档总缺失笔数",
+        "name": "partial 断档缺失笔数",
         "value": 284914,
         "unit": "笔"
       },
       {
-        "name": "partial/rest 断档已补笔数",
+        "name": "partial 断档已补笔数",
         "value": 200000,
         "unit": "笔"
       },
       {
-        "name": "partial/rest 断档剩余未补笔数（告警值）",
-        "value": 84914,
-        "unit": "笔"
+        "name": "对账完整率",
+        "value": 1.0
       }
     ],
     "findings": [
       {
-        "statement": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间合盖睡眠 14.73 小时，采集进程在此期间暂停运行，无成交采集。",
+        "statement": "BTC-USDT 有两个未补齐的断档：一个 status=open fill_method=error 缺 35,665 笔已补 0 笔，一个 status=partial fill_method=rest 缺 284,914 笔已补 200,000 笔（REST 上限 20 万笔）",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "statement": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，时长 14.73 小时，导致采集中断",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "BTC-USDT 有两个未补齐断档：open/error 缺 35665 笔（补档出错），partial/rest 缺 284914 笔（已补 200000 笔，剩余 84914 笔）。告警值 84914.0 对应 partial 断档剩余笔数。",
-        "evidence": [
-          "E5",
-          "E3"
-        ]
-      },
-      {
-        "statement": "collector_events 显示睡眠前有成串 gaierror/TimeoutError 网络异常，睡眠结束后立即 reconnect/recovered。",
+        "statement": "collector_events 显示 00:38:34Z 出现 gaierror 断开，02:19:02Z 出现 TimeoutError 断开，之后直到 15:22:00Z 才重新连接，与主机睡眠时段吻合",
         "evidence": [
           "E6"
         ]
       },
       {
-        "statement": "2026-12-10 交易日对账已通过（completeness=1.0），2026-12-11 日期的对账尚未运行（当前刚到窗口结束）。",
+        "statement": "ws 成交在 01:00-02:00 和 03:00-15:00 时段缺失，与主机睡眠时段一致",
+        "evidence": [
+          "E4"
+        ]
+      },
+      {
+        "statement": "2026-12-10 交易日 BTC-USDT 对账通过（completeness=1.0, passed=true），归档数据已补齐所有缺失",
         "evidence": [
           "E1"
         ]
       },
       {
-        "statement": "质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级，失败率极低（万分之几），属正常提示。",
+        "statement": "GapNotFilled 告警正在触发，当前值 84914.0",
         "evidence": [
-          "E2"
+          "E3"
         ]
       }
     ],
@@ -134,12 +134,12 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "保持笔记本接电源并关闭合盖睡眠（Clamshell Sleep），避免采集进程因主机睡眠而暂停。可在 macOS 系统设置中关闭 '自动关闭显示器' 和 '启用合盖睡眠'，或使用第三方工具如 Amphetamine 禁止睡眠。",
-        "risk": "低，仅涉及电源管理设置调整"
+        "reason": "保持采集主机接电源并关闭合盖睡眠，避免后续出现类似采集中断",
+        "risk": "低"
       },
       {
-        "reason": "检查 open/error 断档（35665 笔）补档出错的原因，可能是 REST API 返回错误或时间窗口超出可查询范围。可通过 ticktrace gaps inspect 查看具体错误信息。",
-        "risk": "低，仅排查操作"
+        "reason": "检查 gaps 表状态是否在对账通过后应更新为 filled，若未更新需排查对账流程中 gaps 状态更新的逻辑",
+        "risk": "低"
       }
     ],
     "rejected_actions": [],
@@ -201,7 +201,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.7}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":4.4}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {

@@ -1,39 +1,39 @@
 # 值班报告 case3-run2
 
-- 触发：alert；交易日（UTC+8）：—；时间：2026-12-11T21:34:02Z
-- 模型：qwen3.7-flash；模型调用 2 次；token 输入 26,951、输出 3,179；费用 0.0079 元；耗时 30.5 秒；结束原因：submitted
+- 触发：alert；交易日（UTC+8）：—；时间：2026-12-11T22:18:46Z
+- 模型：qwen3.7-flash；模型调用 2 次；token 输入 26,401、输出 5,252；费用 0.0095 元；耗时 48.8 秒；结束原因：submitted
 
 ## 结论
 
-- 状态：**incident**；类别：host_sleep（主机睡眠（采集进程被挂起））
+- 状态：**incident**；类别：gap_fill_incomplete（断档补齐不完整（REST 补档上限、窗口或报错））
 - 严重度：**warning**（规则 warning，模型 warning）
 - 影响时段（UTC）：2026-12-11T00:38:04Z → 2026-12-11T15:21:56Z
 
-GapNotFilled 告警触发是因为主机合盖睡眠（Clamshell Sleep）从 2026-12-11T00:38:04Z 持续到 2026-12-11T15:21:56Z（14.73 小时），采集进程暂停导致 BTC-USDT 产生两个未补齐断档：一个 open/error（35665 笔，补档出错）、一个 partial/rest（284914 笔，REST 补档达 20 万笔上限，剩余 84914 笔未补）。告警值 84914.0 即为 partial 断档剩余未补笔数。这些断档将在次日每日对账时用官方归档补齐，数据不会丢失。建议保持接电源并关闭合盖睡眠以避免此类中断。
+BTC-USDT 存在两个未补齐的断档（一个 status=open fill_method=error 缺 35,665 笔，一个 status=partial fill_method=rest 缺 284,914 笔已补 200,000 笔达到 REST 上限），导致 GapNotFilled 告警持续触发。根本原因是主机合盖睡眠（Clamshell Sleep）14.73 小时导致采集中断，唤醒后 REST 补档未能完全补齐。但 2026-12-10 交易日的对账已通过官方归档兜底补齐（completeness=1.0, passed=true），实际数据完整性不受影响。gaps 表状态未随对账更新为 filled 是告警持续触发的直接原因。
 
 ## 关键数字
 
 | 项 | 值 | 证据 |
 |---|---|---|
 | 主机睡眠时长 | 14.73 小时 |  |
-| 主机睡眠起止 | 2026-12-11T00:38:04Z → 2026-12-11T15:21:56Z |  |
-| open/error 断档缺失笔数 | 35665 笔 |  |
-| partial/rest 断档总缺失笔数 | 284914 笔 |  |
-| partial/rest 断档已补笔数 | 200000 笔 |  |
-| partial/rest 断档剩余未补笔数（告警值） | 84914 笔 |  |
+| open 断档缺失笔数 | 35665 笔 |  |
+| partial 断档缺失笔数 | 284914 笔 |  |
+| partial 断档已补笔数 | 200000 笔 |  |
+| 对账完整率 | 1.0 |  |
 
 ## 发现
 
-- 主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间合盖睡眠 14.73 小时，采集进程在此期间暂停运行，无成交采集。 〔E7〕
-- BTC-USDT 有两个未补齐断档：open/error 缺 35665 笔（补档出错），partial/rest 缺 284914 笔（已补 200000 笔，剩余 84914 笔）。告警值 84914.0 对应 partial 断档剩余笔数。 〔E5, E3〕
-- collector_events 显示睡眠前有成串 gaierror/TimeoutError 网络异常，睡眠结束后立即 reconnect/recovered。 〔E6〕
-- 2026-12-10 交易日对账已通过（completeness=1.0），2026-12-11 日期的对账尚未运行（当前刚到窗口结束）。 〔E1〕
-- 质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级，失败率极低（万分之几），属正常提示。 〔E2〕
+- BTC-USDT 有两个未补齐的断档：一个 status=open fill_method=error 缺 35,665 笔已补 0 笔，一个 status=partial fill_method=rest 缺 284,914 笔已补 200,000 笔（REST 上限 20 万笔） 〔E5〕
+- 主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，时长 14.73 小时，导致采集中断 〔E7〕
+- collector_events 显示 00:38:34Z 出现 gaierror 断开，02:19:02Z 出现 TimeoutError 断开，之后直到 15:22:00Z 才重新连接，与主机睡眠时段吻合 〔E6〕
+- ws 成交在 01:00-02:00 和 03:00-15:00 时段缺失，与主机睡眠时段一致 〔E4〕
+- 2026-12-10 交易日 BTC-USDT 对账通过（completeness=1.0, passed=true），归档数据已补齐所有缺失 〔E1〕
+- GapNotFilled 告警正在触发，当前值 84914.0 〔E3〕
 
 ## 建议操作（只是建议，需人工确认后执行）
 
-- 保持笔记本接电源并关闭合盖睡眠（Clamshell Sleep），避免采集进程因主机睡眠而暂停。可在 macOS 系统设置中关闭 '自动关闭显示器' 和 '启用合盖睡眠'，或使用第三方工具如 Amphetamine 禁止睡眠。（风险：低，仅涉及电源管理设置调整）
-- 检查 open/error 断档（35665 笔）补档出错的原因，可能是 REST API 返回错误或时间窗口超出可查询范围。可通过 ticktrace gaps inspect 查看具体错误信息。（风险：低，仅排查操作）
+- 保持采集主机接电源并关闭合盖睡眠，避免后续出现类似采集中断（风险：低）
+- 检查 gaps 表状态是否在对账通过后应更新为 filled，若未更新需排查对账流程中 gaps 状态更新的逻辑（风险：低）
 
 ## 证据
 

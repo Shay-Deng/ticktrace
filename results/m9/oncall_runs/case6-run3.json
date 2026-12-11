@@ -5,7 +5,7 @@
     "day": "2026-12-10",
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T21:37:52Z",
+    "started_at": "2026-12-11T22:27:49Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,11 +40,11 @@
     "error": null,
     "usage": {
       "model_calls": 1,
-      "prompt_tokens": 11048,
-      "completion_tokens": 973,
-      "total_tokens": 12021,
-      "cost_yuan": 0.002988,
-      "seconds": 9.57,
+      "prompt_tokens": 11046,
+      "completion_tokens": 1985,
+      "total_tokens": 13031,
+      "cost_yuan": 0.003797,
+      "seconds": 18.46,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -59,25 +59,33 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "交易日 2026-12-10（UTC 2026-12-09T16:00Z ~ 2026-12-10T16:00Z）对账通过，BTC-USDT 和 ETH-USDT 完整率均为 100%。ws_count=0 是因为采集进程于 2026-12-10T17:50 UTC 才启动，该交易日在采集启动之前，属预期行为。质量规则 trades_volume_jump（warn，失败率 0.0285%）和 trades_ts_disorder（warn，失败率 0.0001%）为已知 warn 级提示，失败率在预期范围内，不构成事故。无活跃告警，无未补齐断档。",
+    "summary": "交易日 2026-12-10 对账通过，数据完整。ws_count=0 因采集进程尚未启动（2026-12-10 17:50 UTC 才开始实时采集），属预期状态。质量规则 trades_volume_jump 和 trades_ts_disorder 均为 warn 级，失败率极低（0.0285% 和 0.0001%），属正常提示，不构成事故。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "BTC-USDT 和 ETH-USDT 对账均通过，completeness=1.0，ws_count=0 为采集启动前的预期状态。",
+        "statement": "BTC-USDT 和 ETH-USDT 对账均通过，completeness=1.0，archive 数据完整补齐",
         "evidence": [
           "E1",
           "E2"
         ]
       },
       {
-        "statement": "trades_volume_jump warn 规则失败率 0.0285%，trades_ts_disorder warn 规则失败率 0.0001%，均属手册所述正常范围。",
+        "statement": "当日无 ws 成交（ws_count=0），因采集进程于 2026-12-10 17:50 UTC 才启动，早于该交易日 UTC 窗口结束时间 16:00 UTC",
+        "evidence": [
+          "E1",
+          "E2",
+          "E5"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump（warn 级）失败 319/1119793=0.0285%，trades_ts_disorder（warn 级）失败 1/1119793=0.0001%，均属预期内的轻微提示",
         "evidence": [
           "E3"
         ]
       },
       {
-        "statement": "gaps 表无未处理断档，collector_events 无记录（采集未启动），主机无睡眠。",
+        "statement": "无未处理断档（gaps 查询为空）、无连接事件、主机无睡眠记录",
         "evidence": [
           "E6",
           "E7",
@@ -87,7 +95,9 @@
     ],
     "missing_evidence": [],
     "observations": [
-      "trades_volume_jump 和 trades_ts_disorder 每天均有少量 warn 级失败，建议后续评估是否调整阈值或仅作为日常观察项。"
+      "质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级提示规则，每日有万分之几的失败属正常现象，无需干预",
+      "ws_completeness=0.0 和 live_completeness=0.0 因采集进程尚未上线，非故障",
+      "当前无 Prometheus 告警触发（E4）"
     ],
     "suggested_actions": [],
     "rejected_actions": [],
@@ -147,7 +157,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":15.4}",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":19.9}",
         "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
@@ -159,7 +169,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.8}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.2}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-09 16:00:00' AND detected_at < '2026-12-10 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
