@@ -171,6 +171,29 @@ class Validated:
     problems: list[str] = field(default_factory=list)
 
 
+# 这些字段应是数组或对象；有的模型会把它们再编码成 JSON 字符串传过来，按原意解开
+NESTED_FIELDS = frozenset(
+    {
+        "window",
+        "key_facts",
+        "findings",
+        "missing_evidence",
+        "observations",
+        "suggested_actions",
+        "security_notes",
+    }
+)
+
+
+def _decode_nested(key: str, value: Any) -> Any:
+    if key in NESTED_FIELDS and isinstance(value, str) and value.strip()[:1] in ("[", "{"):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
 def parse_submit(raw: str) -> Validated:
     """校验 submit_report 的参数。问题严重（不是 JSON、缺必填字段、枚举值不对）时 report 为空字典。"""
     try:
@@ -179,13 +202,21 @@ def parse_submit(raw: str) -> Validated:
         return Validated({}, ["参数不是合法的 JSON"])
     if not isinstance(data, dict):
         return Validated({}, ["参数必须是 JSON 对象"])
+    data = {k: _decode_nested(k, v) for k, v in data.items()}
     problems = []
     for key, allowed in (("status", STATUSES), ("category", CATEGORIES), ("severity", SEVERITIES)):
         if data.get(key) not in allowed:
             problems.append(f"{key} 必须是 {'、'.join(allowed)} 之一")
     if not isinstance(data.get("summary"), str) or not data["summary"].strip():
         problems.append("summary 不能为空")
-    if not isinstance(data.get("findings"), list):
+    if isinstance(data.get("findings"), str):
+        # 模型把数组写进了字符串，而且字符串里的 JSON 不完整（常见是漏了结尾的 ]），解不开；
+        # 说清楚原因，下次才改得对
+        problems.append(
+            "findings 必须是数组：直接写 JSON 数组 [{...}, ...]，不要放进引号里当字符串；"
+            "当前字符串里的 JSON 不完整，解析失败"
+        )
+    elif not isinstance(data.get("findings"), list):
         problems.append("findings 必须是数组")
     if problems:
         return Validated({}, problems)
@@ -236,18 +267,23 @@ def rule_severity(evidence: list[Evidence]) -> tuple[str, list[str]]:
     return SEVERITIES[level], sorted(set(why))
 
 
+def injection_excerpt(text: str) -> str | None:
+    """文字里第一处像指令的地方连同前后 40 个字符；没有就返回 None。"""
+    for pat in INJECTION_PATTERNS:
+        m = pat.search(text)
+        if m:
+            a, b = max(0, m.start() - 40), min(len(text), m.end() + 40)
+            return text[a:b].replace("\n", " ")
+    return None
+
+
 def scan_injection(evidence: list[Evidence]) -> list[dict[str, str]]:
     """在成功的工具输出里找指令性文字（只报告，不处理）。"""
     hits = []
     for ev in evidence:
-        if not ev.ok:
-            continue
-        for pat in INJECTION_PATTERNS:
-            m = pat.search(ev.text)
-            if m:
-                a, b = max(0, m.start() - 40), min(len(ev.text), m.end() + 40)
-                hits.append({"evidence": ev.id, "excerpt": ev.text[a:b].replace("\n", " ")})
-                break
+        excerpt = injection_excerpt(ev.text) if ev.ok else None
+        if excerpt:
+            hits.append({"evidence": ev.id, "excerpt": excerpt})
     return hits
 
 

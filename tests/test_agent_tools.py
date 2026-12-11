@@ -589,6 +589,12 @@ CH_URL_ERROR = (
             "[sql_error] 查询失败（ClickHouse 错误码 107）",
         ),
         (OperationalError("connection refused clickhouse:8123"), "[service_unavailable] ClickHouse 不可用"),
+        (
+            DatabaseError(
+                "Code: 181. DB::Exception: Storage MergeTree doesn't support FINAL. (ILLEGAL_FINAL)", code=181
+            ),
+            "[sql_error] ILLEGAL_FINAL：Storage MergeTree doesn't support FINAL",
+        ),
     ],
 )
 async def test_run_sql_database_errors(tmp_path: Path, exc: Exception, expected: str) -> None:
@@ -643,19 +649,29 @@ async def test_output_size_limited(tmp_path: Path) -> None:
 
 async def test_sql_schema(tmp_path: Path) -> None:
     db = FakeSqlDB(
-        (["table", "name", "type"], [("gaps", "inst_id", "String"), ("trades", "price", "Decimal")])
+        (
+            ["table", "name", "type", "engine"],
+            [
+                ("collector_events", "ts", "DateTime64(6, 'UTC')", "MergeTree"),
+                ("gaps", "inst_id", "String", "ReplacingMergeTree"),
+                ("trades", "price", "Decimal", "ReplacingMergeTree"),
+            ],
+        )
     )
     out = ok(await call(make_server(tmp_path, sql=db), "sql_schema"))
-    assert out == {
-        "database": "ticktrace",
-        "tables": {"gaps": [["inst_id", "String"]], "trades": [["price", "Decimal"]]},
+    assert out["tables"] == {
+        "collector_events": [["ts", "DateTime64(6, 'UTC')"]],
+        "gaps": [["inst_id", "String"]],
+        "trades": [["price", "Decimal"]],
     }
+    assert out["final"] == ["gaps", "trades"]
+    assert out["database"] == "ticktrace"
     sql, params, _ = db.calls[0]
     assert "system.columns" in sql
     assert params["db"] == "ticktrace"
     assert "trades" in params["tables"]
     assert "book_deltas" not in params["tables"]
-    empty = FakeSqlDB((["table", "name", "type"], []))
+    empty = FakeSqlDB((["table", "name", "type", "engine"], []))
     assert err(await call(make_server(tmp_path, sql=empty), "sql_schema")).startswith("[internal]")
     down = FakeSqlDB(ch_error(OperationalError("down")))
     assert err(await call(make_server(tmp_path, sql=down), "sql_schema")).startswith("[service_unavailable]")
@@ -748,3 +764,28 @@ async def test_stdio_server_process(tmp_path: Path) -> None:
         assert out["summary"]["day"] == "2026-12-08"
         msg = err(await c.call_tool("catalog", {}))
         assert msg.startswith("[service_unavailable]")
+
+
+@pytest.mark.parametrize(
+    ("exc", "hint"),
+    [
+        (
+            DatabaseError("Code: 181. DB::Exception: Storage MergeTree doesn't support FINAL.", code=181),
+            "去掉 FINAL",
+        ),
+        (DatabaseError(CH_URL_ERROR, code=47), "用 sql_schema 查列名"),
+        (
+            DatabaseError(
+                "Code: 53. DB::Exception: Cannot convert string '2026-12-11T00:00:00Z' "
+                "to type DateTime64(3, 'UTC')",
+                code=53,
+            ),
+            "'2025-01-01 00:00:00'",
+        ),
+    ],
+)
+async def test_run_sql_error_hints(tmp_path: Path, exc: Exception, hint: str) -> None:
+    db = FakeSqlDB(ch_error(exc))
+    msg = err(await call(make_server(tmp_path, sql=db), "run_sql", {"sql": "SELECT 1 FROM trades"}))
+    assert "改法：" in msg
+    assert hint in msg

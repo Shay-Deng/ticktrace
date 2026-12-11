@@ -5,7 +5,7 @@
     "day": "2026-12-10",
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T17:44:50Z",
+    "started_at": "2026-12-11T19:10:29Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -33,17 +33,17 @@
       "max_cost_yuan": 0.2,
       "max_seconds": 300.0,
       "max_consecutive_errors": 3,
-      "max_tool_chars": 12000
+      "max_tool_chars": 6000
     },
     "stop_reason": "submitted",
     "error": null,
     "usage": {
       "model_calls": 1,
-      "prompt_tokens": 10002,
-      "completion_tokens": 524,
-      "total_tokens": 10526,
-      "cost_yuan": 0.00242,
-      "seconds": 6.39,
+      "prompt_tokens": 11048,
+      "completion_tokens": 1548,
+      "total_tokens": 12596,
+      "cost_yuan": 0.003448,
+      "seconds": 14.72,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -58,28 +58,46 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "交易日 2026-12-10 对账通过，完整率 100%。ws_count=0 为预期（采集于 2026-12-10T17:50 UTC 启动，当日仅有归档数据）。质量规则中 trades_ts_disorder 和 trades_volume_jump 为 warn 级提示，少量失败属正常现象，非事故。",
+    "summary": "交易日 2026-12-10 数据完整，对账通过（BTC-USDT 和 ETH-USDT 完整率均为 100%）。所有成交由归档数据补齐（ws_count=0 是预期的，因实时采集于 2026-12-10T17:50 UTC 才启动）。质量规则 trades_volume_jump 失败率 0.0285%、trades_ts_disorder 失败率 0.0001%，均为 warn 级提示规则，失败率在手册说明的正常范围内。无断档、无采集中断、无活跃告警。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "BTC-USDT 和 ETH-USDT 对账通过，完整率 100%，由归档数据补齐。",
+        "statement": "对账通过，两个交易对完整率 100%",
         "evidence": [
           "E1",
           "E2"
         ]
       },
       {
-        "statement": "ws_count=0 是预期的，因为实时采集从 2026-12-10T17:50 UTC 才开始。",
+        "statement": "成交数据全部来自 archive 源，覆盖完整交易日窗口",
         "evidence": [
-          "E1"
+          "E5"
         ]
       },
       {
-        "statement": "trades_ts_disorder (1 行) 和 trades_volume_jump (319 行) 失败率为 warn 级别，属正常波动。",
+        "statement": "gaps 表无未处理断档",
         "evidence": [
-          "E1",
+          "E6"
+        ]
+      },
+      {
+        "statement": "collector_events 无异常事件，主机无睡眠",
+        "evidence": [
+          "E7",
+          "E8"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump 失败率 0.0285%（319/1119793），trades_ts_disorder 失败率 0.0001%（1/1119793），均为 warn 级正常波动",
+        "evidence": [
           "E3"
+        ]
+      },
+      {
+        "statement": "当前无活跃告警",
+        "evidence": [
+          "E4"
         ]
       }
     ],
@@ -133,6 +151,55 @@
         "by": "rule",
         "outcome": "ok",
         "output": "{\"firing\":0,\"pending\":0,\"alerts\":[],\"rules_total\":10}"
+      },
+      {
+        "id": "E5",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source",
+          "max_rows": 50
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":16.9}",
+        "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
+      },
+      {
+        "id": "E6",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-09 16:00:00' AND detected_at < '2026-12-10 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status",
+          "max_rows": 50
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.2}",
+        "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-09 16:00:00' AND detected_at < '2026-12-10 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
+      },
+      {
+        "id": "E7",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 16:00:00' AND ts < '2026-12-10 16:00:00' GROUP BY kind, detail ORDER BY first_ts",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.4}",
+        "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 16:00:00' AND ts < '2026-12-10 16:00:00' GROUP BY kind, detail ORDER BY first_ts"
+      },
+      {
+        "id": "E8",
+        "tool": "host_power_log",
+        "args": {
+          "start": "2026-12-09T16:00:00Z",
+          "end": "2026-12-10T16:00:00Z",
+          "min_minutes": 10,
+          "max_events": 10
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09T16:00:00Z\",\"end\":\"2026-12-10T16:00:00Z\",\"min_minutes\":10},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；end 为 null 表示到窗口结束时还在睡。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
       }
     ]
   }

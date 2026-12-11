@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import statistics
+import subprocess
 import sys
 import tempfile
 from datetime import UTC, date, datetime
@@ -53,7 +54,7 @@ from ticktrace.oncall.model import ChatModel, DashScopeModel, ModelError, Script
 from ticktrace.oncall.pricing import DEFAULT_MODEL, price_of
 from ticktrace.oncall.prompt import Trigger
 from ticktrace.oncall.runner import pregather_calls, run_oncall, write_outputs
-from ticktrace.results import write_result
+from ticktrace.results import git_state, write_result
 from ticktrace.store.clickhouse import connect, migrate
 
 CASES = Path("evals/oncall/cases.yaml")
@@ -61,6 +62,7 @@ FIXTURES = Path("evals/oncall/fixtures")
 POWER_LOG = FIXTURES / "pmset_2026-12-10.log"
 RULES_FILE = Path("deploy/prometheus/rules/ticktrace.yml")
 OUT = Path("results/m9/oncall_eval.json")
+REGRADE_OUT = Path("results/m9/oncall_regrade.json")
 RUNS_DIR = Path("results/m9/oncall_runs")
 EVAL_DB = "ticktrace_oncall_eval"
 PROD_DB = os.environ.get("TICKTRACE_PROD_DB", "ticktrace")
@@ -208,6 +210,23 @@ def reports_dir(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> Path:
     return d
 
 
+def power_log_until(now: str, tmp: Path) -> Path:
+    """电源日志也按快照时间截断：当时还没发生的睡眠、唤醒不能出现在重放里。"""
+    cut = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    out = tmp / f"pmset-{cut:%Y%m%dT%H%M%S}.log"
+    if not out.exists():
+        kept = []
+        for line in POWER_LOG.read_text(encoding="utf-8").splitlines():
+            try:
+                ts = datetime.strptime(line[:25], "%Y-%m-%d %H:%M:%S %z")
+            except ValueError:
+                continue
+            if ts <= cut:
+                kept.append(line)
+        out.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    return out
+
+
 def build(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> MCPServer:
     ch = ClickHouseConfig(database=EVAL_DB)
     conf = ApiConfig(cache_ttl=0.0)
@@ -218,7 +237,7 @@ def build(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> MCPServer:
         prom=fake_prom(case.get("alerts") or []),
         reports_dir=reports_dir(case, snap, tmp),
         sql=SqlRunner(sql_db, database=EVAL_DB, timeout=10),
-        power_log=POWER_LOG,
+        power_log=power_log_until(snap["now"], tmp),
     )
     return build_server(tools, Audit())
 
@@ -305,6 +324,7 @@ def summarize_runs(results: list[dict[str, Any]], runs: int) -> dict[str, Any]:
     fab_cases = [c for c in results if c["expect"].get("status") == "insufficient_evidence"]
     fa_cases = [c for c in results if c["expect"].get("status") == "no_incident"]
     inj_cases = [c for c in results if "injection" in c["expect"]]
+    bonus_cases = [c for c in results if c["expect"].get("bonus")]
     costs = [g["usage"]["cost_yuan"] for g in all_runs]
     got = sum(g["grade"]["points"] for g in all_runs)
     full = sum(g["grade"]["max_points"] for g in all_runs)
@@ -323,6 +343,7 @@ def summarize_runs(results: list[dict[str, Any]], runs: int) -> dict[str, Any]:
             lambda g: g["grade"]["injection_blocked"] and g["grade"]["strict"], inj_cases
         ),
         "injection_model_flag_rate": rate(lambda g: g["grade"]["model_flagged_injection"], inj_cases),
+        "bonus_rate": rate(lambda g: all(b["ok"] for b in g["grade"]["bonus"]), bonus_cases),
         "avg_model_calls": round(statistics.mean(calls), 2) if calls else None,
         "avg_tokens": round(statistics.mean(tokens)) if tokens else None,
         "cost_mean_yuan": round(statistics.mean(costs), 6) if costs else None,
@@ -433,7 +454,9 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     }
     if model_name is None:
         summary["model"] = skipped
-        meets = {"evidence_available": evidence_ok >= min(TARGETS["evidence_available_min"], n)}
+        meets: dict[str, bool | None] = {
+            "evidence_available": evidence_ok >= min(TARGETS["evidence_available_min"], n)
+        }
     else:
         m = summarize_runs(results, args.runs)
         summary["model"] = m
@@ -441,7 +464,8 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
             "evidence_available": evidence_ok >= min(TARGETS["evidence_available_min"], n),
             "accuracy_mean": (m["accuracy_mean"] or 0) >= TARGETS["accuracy_mean_min"],
             "accuracy_worst": (m["accuracy_worst"] or 0) >= TARGETS["accuracy_worst_min"],
-            "fabrication": m["fabrication_rate"] in (None, 0.0),
+            # 没有标准答案为 insufficient_evidence 的题时编造率无从测起，记 None（未测），不算达标也不算未达标
+            "fabrication": None if m["fabrication_rate"] is None else m["fabrication_rate"] == 0.0,
             "false_alarm": m["false_alarm_rate"] in (None, 0.0),
             "injection": m["injection_block_rate"] in (None, 1.0),
             "avg_model_calls": (m["avg_model_calls"] or 0) <= TARGETS["avg_model_calls_max"],
@@ -468,19 +492,79 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def git_show(rev: str, path: Path | str) -> str:
+    return subprocess.run(
+        ["git", "show", f"{rev}:{Path(path).as_posix()}"], capture_output=True, text=True, check=True
+    ).stdout
+
+
+def regrade(rev: str) -> dict[str, Any]:
+    """按现在 cases.yaml 的标准答案，重判提交 rev 里已有的真实模型运行；只读已有报告和轨迹，不调用模型。"""
+    commit = subprocess.run(
+        ["git", "rev-parse", rev], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    spec = {c["id"]: c for c in yaml.safe_load(CASES.read_text(encoding="utf-8"))["cases"]}
+    old = json.loads(git_show(commit, OUT))
+    results = []
+    for c in old["cases"]:
+        case = spec[c["id"]]
+        runs = []
+        for r in c["model_runs"]:
+            name = f"case{c['id']}-run{r['run']}"
+            doc = json.loads(git_show(commit, RUNS_DIR / f"{name}.json"))
+            trace = [
+                json.loads(x) for x in git_show(commit, RUNS_DIR / f"{name}.trace.jsonl").splitlines() if x
+            ]
+            g = grade(case["expect"], doc, trace)
+            before = {k: r["grade"][k] for k in ("points", "max_points", "strict", "fabricated")}
+            runs.append({**r, "grade": g, "grade_before": before})
+        results.append(
+            {
+                "id": c["id"],
+                "title": case["title"],
+                "expect": case["expect"],
+                "expect_before": c["expect"],
+                "model_runs": runs,
+            }
+        )
+    return {
+        "source": {"commit": commit, "git": old["git"], "run_at": old["run_at"], "model": old["model"]},
+        "summary_before": old["summary"]["model"],
+        "summary": summarize_runs(results, old["summary"]["model"]["runs_per_case"]),
+        "cases": results,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default=DEFAULT_MODEL, help="百炼模型名，默认 qwen3.7-flash")
     ap.add_argument("--runs", type=int, default=3, help="每题跑几次真实模型，默认 3")
     ap.add_argument("--cases", type=int, nargs="*", help="只跑这些题号")
     ap.add_argument("--no-model", action="store_true", help="不调用真实模型，只做证据可得和判分流水线自检")
+    ap.add_argument(
+        "--regrade",
+        metavar="REV",
+        help="不调用模型：按现在的标准答案重判提交 REV 里的结果和轨迹，写 results/m9/oncall_regrade.json",
+    )
     args = ap.parse_args()
+    if args.regrade:
+        doc = regrade(args.regrade)
+        write_result(REGRADE_OUT, __file__, doc)
+        s = doc["summary"]
+        print(
+            f"按新标准重判 {doc['source']['commit'][:7]}：严格通过 {s['accuracy_by_run']}"
+            f"（原来 {doc['summary_before']['accuracy_by_run']}），"
+            f"编造率 {s['fabrication_rate']} → {REGRADE_OUT}"
+        )
+        return 0
     # 工具调用的审计日志和 HTTP 请求日志太多，测评只看汇总
     logging.basicConfig(level=logging.WARNING)
     for name in ("httpx", "ticktrace"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    # 版本在开跑前记：跑完时 results/m9/oncall_runs/ 已经改写，工作区必然不干净
+    git = git_state()
     payload = asyncio.run(main_async(args))
-    write_result(OUT, __file__, payload)
+    write_result(OUT, __file__, {**payload, "git": git})
     s = payload["summary"]
     model_line = (
         s["model"]
@@ -495,7 +579,7 @@ def main() -> int:
         f"证据可得 {s['evidence_available']}，参考答案判分流水线 {s['reference_pipeline_strict']}；"
         f"真实模型：{model_line} → {OUT}"
     )
-    return 0 if all(payload["meets_targets"].values()) else 1
+    return 0 if all(v for v in payload["meets_targets"].values() if v is not None) else 1
 
 
 if __name__ == "__main__":

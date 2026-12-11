@@ -55,6 +55,8 @@ KINDS = {"Sleep": "sleep", "Wake": "wake", "DarkWake": "darkwake"}
 BRIEF_WAKE_S = 60
 MAX_FILE_BYTES = 64 << 20
 MAX_WINDOW = timedelta(days=7)
+# 窗口开始时主机可能已经在睡：往前多读这么久，找到这段睡眠真正的起点
+LOOKBACK = timedelta(days=2)
 MAX_EVENTS_KEPT = 100_000
 
 
@@ -165,6 +167,9 @@ class _Period:
             "brief_full_wakes_merged": self.brief_wakes,
         }
 
+    def overlaps(self, start: datetime, end: datetime) -> bool:
+        return self.start < end and (self.end is None or self.end > start)
+
 
 def asleep_periods(events: list[PowerEvent]) -> list[_Period]:
     """睡眠时段：从睡眠开始到下一次完整唤醒；期间的维护唤醒（DarkWake）只计数。
@@ -221,15 +226,17 @@ def host_power_log(
         raise AgentToolError(NOT_FOUND, "电源日志文件不存在，请先导出（ticktrace oncall export-power）")
     try:
         lines, file_truncated = _read_lines(path, max_bytes)
-        events: list[PowerEvent] = []
+        # 睡眠时段用往前多读 LOOKBACK 的事件来算，事件列表和计数只用窗口内的
+        context: list[PowerEvent] = []
         for line in lines:
             ev = parse_line(line)
-            if ev is not None and start <= ev.ts < end and len(events) < MAX_EVENTS_KEPT:
-                events.append(ev)
+            if ev is not None and start - LOOKBACK <= ev.ts < end and len(context) < MAX_EVENTS_KEPT:
+                context.append(ev)
     except OSError as exc:
         raise AgentToolError(SERVICE_UNAVAILABLE, "电源日志文件读不出来") from exc
-    events.sort(key=lambda e: e.ts)
-    periods = asleep_periods(events)
+    context.sort(key=lambda e: e.ts)
+    events = [e for e in context if e.ts >= start]
+    periods = [p for p in asleep_periods(context) if p.overlaps(start, end)]
     long_periods = [
         p for p in periods if p.end is None or (p.end - p.start).total_seconds() >= min_minutes * 60
     ]
@@ -251,7 +258,8 @@ def host_power_log(
         "note": (
             "时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）"
             f"只计数；两段之间不到 {BRIEF_WAKE_S // 60} 分钟的完整唤醒已并入同一段。"
-            "睡眠期间用户进程（含容器）暂停运行。"
+            "睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；"
+            "end 为 null 表示到窗口结束时还在睡。"
         ),
     }
     if not include_darkwake:
