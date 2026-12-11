@@ -374,6 +374,8 @@ def grade_one(q: dict[str, Any], answer: str, used: list[str]) -> dict[str, Any]
                 correct = False
                 break
             pos = hit + 1
+    # Claude Code 里的工具名带服务名前缀，如 mcp__ticktrace__run_sql
+    used = [u.rsplit("__", 1)[-1] for u in used]
     tools_ok = set(q["expected_tools"]) <= set(used)
     return {"id": q["id"], "correct": correct, "tools_ok": tools_ok, "tools_used": used}
 
