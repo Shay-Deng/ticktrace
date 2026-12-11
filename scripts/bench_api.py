@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -92,17 +93,23 @@ def summary(lat: list[float]) -> dict[str, Any]:
     }
 
 
+Sample = tuple[str, int, float, int, str, float]
+
+
 async def load(
-    base: str, urls: list[tuple[str, str]], concurrency: int, seconds: float
-) -> tuple[list[tuple[str, int, float, int, str, float]], float]:
-    """concurrency 个协程各自按固定顺序循环请求（起点错开），直到时间到。"""
-    out: list[tuple[str, int, float, int, str, float]] = []
-    limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
+    base: str, urls: list[tuple[str, str]], workers: range, total: int, start_at: float, seconds: float
+) -> tuple[list[Sample], float]:
+    """本进程负责编号在 workers 里的协程，每个按固定顺序循环请求（起点按编号错开），
+    所有进程在墙钟 start_at 同时开始、持续 seconds 秒。"""
+    out: list[Sample] = []
+    n = len(workers)
+    limits = httpx.Limits(max_connections=n, max_keepalive_connections=n)
     async with httpx.AsyncClient(base_url=base, timeout=30, limits=limits) as client:
+        await asyncio.sleep(max(0.0, start_at - time.time()))
         deadline = time.perf_counter() + seconds
 
         async def worker(k: int) -> None:
-            i = k * len(urls) // concurrency
+            i = k * len(urls) // total
             while time.perf_counter() < deadline:
                 name, url = urls[i % len(urls)]
                 i += 1
@@ -115,9 +122,30 @@ async def load(
                 out.append((name, r.status_code, ms, len(body), r.headers.get("x-cache", ""), server_ms))
 
         t0 = time.perf_counter()
-        await asyncio.gather(*(worker(k) for k in range(concurrency)))
+        await asyncio.gather(*(worker(k) for k in workers))
         elapsed = time.perf_counter() - t0
     return out, elapsed
+
+
+def load_proc(
+    base: str, urls: list[tuple[str, str]], workers: range, total: int, start_at: float, seconds: float
+) -> tuple[list[Sample], float, float]:
+    """子进程入口：返回样本、实际时长和本进程用掉的 CPU 秒。"""
+    cpu0 = time.process_time()
+    samples, elapsed = asyncio.run(load(base, urls, workers, total, start_at, seconds))
+    return samples, elapsed, time.process_time() - cpu0
+
+
+def drive(args: argparse.Namespace, base: str, urls: list[tuple[str, str]], seconds: float) -> Any:
+    """把 concurrency 个协程平均分到 client_procs 个进程里，避免单个 Python 进程成为压测瓶颈。"""
+    total, procs = args.concurrency, args.client_procs
+    parts = [range(p * total // procs, (p + 1) * total // procs) for p in range(procs)]
+    start_at = time.time() + 1.0
+    with ProcessPoolExecutor(max_workers=procs) as pool:
+        futs = [pool.submit(load_proc, base, urls, part, total, start_at, seconds) for part in parts]
+        results = [f.result() for f in futs]
+    samples = [s for r in results for s in r[0]]
+    return samples, max(r[1] for r in results), sum(r[2] for r in results)
 
 
 def start_server(args: argparse.Namespace, ttl: float, log: Path) -> subprocess.Popen[bytes]:
@@ -156,10 +184,8 @@ def run_mode(args: argparse.Namespace, mode: str, urls_holder: list[Any]) -> dic
         if not urls_holder:
             urls_holder.extend(query_set(args.day, args.inst, args.codes, base))
         urls = urls_holder
-        asyncio.run(load(base, urls, args.concurrency, args.warmup))
-        cpu0 = time.process_time()
-        samples, elapsed = asyncio.run(load(base, urls, args.concurrency, args.duration))
-        client_cpu = time.process_time() - cpu0
+        drive(args, base, urls, args.warmup)
+        samples, elapsed, client_cpu = drive(args, base, urls, args.duration)
     finally:
         proc.terminate()
         proc.wait(timeout=30)
@@ -266,6 +292,7 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=18000)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--concurrency", type=int, default=16)
+    ap.add_argument("--client-procs", type=int, default=4, help="压测客户端进程数，并发协程平均分配")
     ap.add_argument("--duration", type=float, default=30.0)
     ap.add_argument("--warmup", type=float, default=3.0)
     ap.add_argument("--day", type=date.fromisoformat, default=date(2026, 12, 8))
@@ -283,6 +310,7 @@ def main() -> int:
             "clickhouse": f"{args.ch_host}:{args.ch_port}/{args.ch_db}（只读）",
             "server": f"uvicorn，{args.workers} 个工作进程，单机回环",
             "concurrency": args.concurrency,
+            "client_procs": args.client_procs,
             "duration_s": args.duration,
             "warmup_s": args.warmup,
             "day": args.day.isoformat(),
