@@ -80,6 +80,30 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  # 只读数据查询服务（design §13）：单独的 profile 和镜像名，构建、启动它不影响正在运行的采集器
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ${TICKTRACE_API_IMAGE:-ticktrace-api:latest}
+    profiles: ["api"]
+    command: ["api", "serve", "--host", "0.0.0.0", "--port", "8000", "--workers", "${TICKTRACE_API_WORKERS:-2}"]
+    environment:
+      TICKTRACE_CH_HOST: clickhouse
+      TICKTRACE_CH_PORT: "8123"
+      TICKTRACE_API_CACHE_TTL: ${TICKTRACE_API_CACHE_TTL:-5}
+    ports:
+      - "127.0.0.1:${TICKTRACE_API_PORT:-18000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: ["monitoring"]
