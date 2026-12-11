@@ -116,8 +116,10 @@ def test_findings_quality_rate_is_per_run_and_scoped() -> None:
     ]
     q = ev("quality_results", {"rows": rows})
     day = [f.text for f in rule_findings([q], day="2026-12-08", window_end=T, alert=False)]
+    # 失败率最高的一次不是最近一次时两次都列出：同一范围失败率差别很大，通常是规则或阈值改过
     assert day == [
-        "质量规则 r（warn 级，范围 2026-12-08）未通过 2 次；失败率最高的一次 30/1000 = 3.0000%（a）（E1）。"
+        "质量规则 r（warn 级，范围 2026-12-08）未通过 2 次；失败率最高的一次 30/1000 = 3.0000%（a）"
+        "；最近一次 2/1000 = 0.2000%（b）（E1）。"
     ]
     alert = rule_findings([q], day=None, window_end=T, alert=True)
     assert len(alert) == 1
@@ -168,7 +170,8 @@ def test_schema_brief() -> None:
 def test_review_submission() -> None:
     gap = Finding("X 有 1 个未补齐的断档（E5）。")
     sleep = Finding("主机睡眠 …（E7）。", material=False)
-    ok = {"status": "incident", "category": "gap_fill_incomplete"}
+    window = {"start": "2026-12-11T00:00:00Z", "end": "2026-12-11T01:00:00Z"}
+    ok = {"status": "incident", "category": "gap_fill_incomplete", "window": window}
     assert review_submission(ok, [gap, sleep]) == []
     [msg] = review_submission({"status": "no_incident", "category": "none"}, [gap, sleep])
     assert "X 有 1 个未补齐的断档（E5）。" in msg
@@ -176,6 +179,30 @@ def test_review_submission() -> None:
     assert review_submission({"status": "no_incident", "category": "none"}, [sleep]) == []
     mixed = review_submission({"status": "no_incident", "category": "host_sleep"}, [])
     assert mixed == ["status 为 no_incident 时 category 应为 none，现在是 host_sleep。"]
-    assert review_submission({"status": "incident", "category": "none"}, []) == [
+    assert review_submission({"status": "incident", "category": "none", "window": window}, []) == [
         "status 为 incident 时 category 不能是 none。"
     ]
+
+
+def test_review_hard_checks_repeat_until_complete() -> None:
+    # incident 没有时段、或说不出类别：每次提交都提；第二次起不再给提醒类意见
+    gap = Finding("X 有 1 个未补齐的断档（E5）。")
+    bare = {"status": "incident", "category": "unknown"}
+    first = review_submission(bare, [gap], round_=0, question="为什么没补齐？")
+    assert any("insufficient_evidence" in m for m in first)
+    assert any("必须填 window" in m for m in first)
+    assert any("核对类别" in m and "为什么没补齐？" in m for m in first)
+    again = review_submission(bare, [gap], round_=1, question="为什么没补齐？")
+    assert len(again) == 2
+    assert not any("核对类别" in m for m in again)
+    quiet = {"status": "no_incident", "category": "none"}
+    assert review_submission(quiet, [gap], round_=1) == []
+
+
+def test_review_category_reminder_only_for_questions() -> None:
+    window = {"start": "2026-12-11T00:00:00Z", "end": "2026-12-11T01:00:00Z"}
+    rep = {"status": "incident", "category": "host_sleep", "window": window}
+    assert review_submission(rep, []) == []
+    [msg] = review_submission(rep, [], question="断档为什么没补齐？")
+    assert "host_sleep（主机睡眠（采集进程被挂起））" in msg
+    assert review_submission({"status": "no_incident", "category": "none"}, [], question="q") == []

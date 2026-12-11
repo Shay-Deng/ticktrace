@@ -637,6 +637,16 @@ async def test_review_lets_model_change_its_mind(tmp_path: Path) -> None:
     assert "category 应为 none" in tool_messages(model, 1)[-1]
 
 
+async def test_review_repeats_hard_objection_up_to_limit(tmp_path: Path) -> None:
+    # incident 没有时段：第一次、第二次提交都被退回，第三次到复核上限后接受（结论仍由模型负责）
+    no_window = {k: v for k, v in GOOD_REPORT.items() if k != "window"}
+    doc, trace, model = await run(tmp_path, [submit(no_window)] * 3)
+    assert [t["outcome"] for t in trace if t.get("type") == "tool"] == ["review", "review", "submitted"]
+    assert "必须填 window" in tool_messages(model, 2)[-1]
+    assert doc["report"]["window"] is None
+    assert doc["run"]["limits"]["max_reviews"] == 2
+
+
 async def test_time_column_subtraction_gets_unit_note(tmp_path: Path) -> None:
     script = [
         calls(("run_sql", {"sql": "SELECT quantile(0.99)(recv_ts - exch_ts) FROM trades"})),

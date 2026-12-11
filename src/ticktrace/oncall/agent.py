@@ -50,6 +50,8 @@ class Limits:
     compressed_chars: int = 600
     # 模型调用达到这个次数后，在工具结果后提醒剩余预算
     nudge_after: int = 5
+    # 提交前复核最多几次：第一次给全部意见，之后只在结论仍不完整（如 incident 没有时段）时再提
+    max_reviews: int = 2
 
 
 @dataclass(slots=True)
@@ -204,9 +206,10 @@ async def run_agent(
     price: Price,
     limits: Limits,
     clock: Callable[[], float] = time.monotonic,
-    review: Callable[[dict[str, Any]], list[str]] | None = None,
+    review: Callable[[dict[str, Any], int], list[str]] | None = None,
 ) -> Outcome:
-    """review：提交时的复核，返回意见就把意见回给模型、让它再交一次；每次运行只复核一次。"""
+    """review(report, 第几次复核)：提交时的复核，返回意见就把意见回给模型、让它再交一次；
+    每次运行最多复核 limits.max_reviews 次。"""
     usage = Usage()
     trajectory: list[dict[str, Any]] = []
     messages: list[dict[str, Any]] = [
@@ -217,7 +220,7 @@ async def run_agent(
     t0 = clock()
     consecutive = 0
     stop: str | None = None
-    reviewed = False
+    reviews = 0
 
     async def ask(tool_list: list[dict[str, Any]], choice: Any, phase: str) -> dict[str, Any]:
         res = await model.complete(messages, tool_list, choice)
@@ -289,9 +292,13 @@ async def run_agent(
                 raw = call["function"].get("arguments") or ""
                 if name == "submit_report":
                     v = parse_submit(raw)
-                    objections = review(v.report) if v.report and review and not reviewed else []
+                    objections = (
+                        review(v.report, reviews)
+                        if v.report and review and reviews < limits.max_reviews
+                        else []
+                    )
                     if objections:
-                        reviewed = True
+                        reviews += 1
                         progressed = True
                         messages.append(
                             _tool_msg(

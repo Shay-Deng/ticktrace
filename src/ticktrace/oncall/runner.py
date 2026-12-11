@@ -133,7 +133,7 @@ async def run_oncall(
             task=task,
             price=price,
             limits=limits,
-            review=lambda report: review_submission(report, findings),
+            review=lambda report, n: review_submission(report, findings, round_=n, question=trigger.question),
         )
     evidence = session.evidence
     if outcome.submitted is not None:
@@ -164,6 +164,7 @@ async def run_oncall(
                 "max_seconds": limits.max_seconds,
                 "max_consecutive_errors": limits.max_consecutive_errors,
                 "max_tool_chars": limits.max_tool_chars,
+                "max_reviews": limits.max_reviews,
             },
             "stop_reason": outcome.stop_reason,
             "error": outcome.error,

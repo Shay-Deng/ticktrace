@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from ticktrace.oncall.report import Evidence, scan_injection
+from ticktrace.oncall.report import CATEGORY_TEXT, Evidence, scan_injection
 
 # 放进提示词的运维表（A 股、订单簿明细等与值班排查关系不大的表不列，模型需要时可调 sql_schema）
 OPS_TABLES = (
@@ -195,6 +195,7 @@ def rule_findings(
             # 每条未通过的规则给出失败率最高的一次运行（每次运行一行，失败率按同一行算，不跨运行相加）。
             # 每日检查只看范围是该交易日的运行；告警触发只看 error 级（warn 级只是提示，与告警无关）
             worst: dict[str, dict[str, Any]] = {}
+            latest: dict[str, dict[str, Any]] = {}
             runs: dict[str, int] = {}
             for r in _rows(p):
                 if r.get("passed") is not False:
@@ -207,13 +208,23 @@ def rule_findings(
                 runs[rule] = runs.get(rule, 0) + 1
                 if _rate(r) >= _rate(worst.get(rule, {})):
                     worst[rule] = r
+                if str(r.get("started_at", "")) >= str(latest.get(rule, {}).get("started_at", "")):
+                    latest[rule] = r
             for rule, r in worst.items():
+                last = latest[rule]
+                # 同一范围多次运行失败率差别很大，通常说明规则或阈值在两次运行之间改过：两次都列出来
+                tail = (
+                    f"；最近一次 {last.get('failed_rows')}/{last.get('checked_rows')} = {_rate(last):.4%}"
+                    f"（{last.get('started_at')}）"
+                    if last is not r
+                    else ""
+                )
                 out.append(
                     Finding(
                         f"质量规则 {rule}（{r.get('severity')} 级，范围 {r.get('scope')}）"
                         f"未通过 {runs[rule]} 次；"
                         f"失败率最高的一次 {r.get('failed_rows')}/{r.get('checked_rows')} = {_rate(r):.4%}"
-                        f"（{r.get('started_at')}）（{ev.id}）。",
+                        f"（{r.get('started_at')}）{tail}（{ev.id}）。",
                         material=r.get("severity") == "error" or _rate(r) >= MATERIAL_FAIL_RATE,
                     )
                 )
@@ -273,10 +284,25 @@ def schema_brief(evidence: Evidence | None) -> str:
     return "\n".join(lines)
 
 
-def review_submission(report: dict[str, Any], findings: list[Finding]) -> list[str]:
-    """提交前的复核：字段互相矛盾，或者结论是"没有问题"而规则发现里有异常时，返回要模型重新考虑的意见。
+def _has_window(report: dict[str, Any]) -> bool:
+    w = report.get("window")
+    return isinstance(w, dict) and bool(w.get("start")) and bool(w.get("end"))
 
-    只提一次意见（由循环保证），模型复核后原样再交也接受：结论仍由模型负责，这里不改它。
+
+def review_submission(
+    report: dict[str, Any],
+    findings: list[Finding],
+    *,
+    round_: int = 0,
+    question: str | None = None,
+) -> list[str]:
+    """提交前的复核，返回要模型重新考虑的意见；没有意见就接受。
+
+    两类意见：
+    - 硬性（每次提交都查）：字段互相矛盾、incident 没有时段、incident 却说不出类别。这些是结论本身不完整，
+      复核后仍不完整就再提一次（次数由循环的 max_reviews 限制）；
+    - 提醒（只在第一次提交时给）：结论为"没有问题"而规则发现里有异常、类别是否回答了值班人员的问题。
+      提醒之后模型原样再交也接受：结论仍由模型负责，这里不改它。
     """
     status, category = report.get("status"), report.get("category")
     out = []
@@ -284,6 +310,18 @@ def review_submission(report: dict[str, Any], findings: list[Finding]) -> list[s
         out.append(f"status 为 no_incident 时 category 应为 none，现在是 {category}。")
     if status in ("incident", "insufficient_evidence") and category == "none":
         out.append(f"status 为 {status} 时 category 不能是 none。")
+    if status == "incident" and category == "unknown":
+        out.append(
+            "status 为 incident 时要给出根因类别；如果确实找不到能解释异常的证据，"
+            "status 改填 insufficient_evidence，并在 missing_evidence 写还缺什么。"
+        )
+    if status == "incident" and not _has_window(report):
+        out.append(
+            "incident 必须填 window：受影响时段的起止（UTC，ISO 8601），取自直接证据"
+            "（例如睡眠时段、断线和恢复的时间、缺数据的交易日对应的 UTC 区间）。"
+        )
+    if round_ > 0:
+        return out
     material = [f.text for f in findings if f.material]
     if status == "no_incident" and material:
         out.append(
@@ -293,6 +331,14 @@ def review_submission(report: dict[str, Any], findings: list[Finding]) -> list[s
             "质量规则大量失败、告警正在触发，即使原因已知、以后能兜底，也属于 incident；"
             "异常存在但既不能复现也无法解释时填 insufficient_evidence。"
             "如果复核后仍认为没有问题，请在 observations 里逐条写明理由再提交。"
+        )
+    if question and status == "incident":
+        meaning = CATEGORY_TEXT.get(str(category), "")
+        out.append(
+            f"核对类别：值班人员的问题是「{question}」。你填的 category 是 {category}（{meaning}）。"
+            'category 要直接回答这个问题：问"为什么中断/为什么没有数据"，填中断或缺失的原因；'
+            '问"为什么没补齐/为什么没处理好"，填补齐或处理环节本身的问题，更早的触发原因写进 findings；'
+            '问"是数据的问题还是规则的问题"，填你判断的那一方。确认无误就原样提交。'
         )
     return out
 
