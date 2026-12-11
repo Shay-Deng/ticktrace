@@ -5,7 +5,7 @@
     "day": null,
     "question": null,
     "now": "2026-12-11T00:30:00Z",
-    "started_at": "2026-12-11T17:50:03Z",
+    "started_at": "2026-12-11T18:53:28Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -33,76 +33,124 @@
       "max_cost_yuan": 0.2,
       "max_seconds": 300.0,
       "max_consecutive_errors": 3,
-      "max_tool_chars": 12000
+      "max_tool_chars": 6000
     },
-    "stop_reason": "forced:max_tokens",
+    "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 18,
-      "prompt_tokens": 214091,
-      "completion_tokens": 2574,
-      "total_tokens": 216665,
-      "cost_yuan": 0.044877,
-      "seconds": 52.63,
-      "tool_calls": 16,
+      "model_calls": 10,
+      "prompt_tokens": 137056,
+      "completion_tokens": 5106,
+      "total_tokens": 142162,
+      "cost_yuan": 0.031496,
+      "seconds": 61.93,
+      "tool_calls": 9,
       "invalid_calls": 0
     }
   },
   "report": {
-    "status": "no_incident",
-    "category": "none",
+    "status": "incident",
+    "category": "host_sleep",
     "severity": "warning",
     "severity_detail": {
       "rule": "warning",
       "rule_reasons": [
         "告警 LatencyP99High 正在触发（warning）"
       ],
-      "model": "info",
+      "model": "warning",
       "model_reason": ""
     },
-    "summary": "Prometheus 告警 LatencyP99High（ETH-USDT P99 > 1000ms，当前 1214ms）经排查为误报。实际 trades 表中 ETH-USDT 的 recv_ts - exch_ts 延迟 P99 仅约 0.05ms，远低于阈值。clock_offsets 显示时钟偏差正常（±20ms），RTT 约 170-200ms。collector_events 显示有多次 pong_timeout 断线重连，但重连后数据已恢复正常。告警值 1214ms 与实测数据不符，可能是 Prometheus 采集或计算逻辑异常，需进一步排查 Prometheus 侧的延迟计算管道。质量规则 trades_volume_jump 和 trades_ts_disorder 失败率为 warn 级别，属于预期之内的现象。",
-    "window": null,
-    "key_facts": [],
+    "summary": "ETH-USDT 采集延迟 P99 超过 1000ms 告警正在触发。主因是主机频繁进入 Clamshell Sleep（合盖睡眠）导致采集进程暂停，以及 23:00 UTC 开始的 WebSocket pong_timeout 断开造成连接不稳定。00:00 UTC 小时 P99 达 30000ms，多小时前小时 P99 也持续超过 1000ms 阈值。",
+    "window": {
+      "start": "2026-12-10T18:00:00Z",
+      "end": "2026-12-11T00:30:00Z"
+    },
+    "key_facts": [
+      {
+        "name": "P99 延迟峰值",
+        "value": 30000,
+        "unit": "ms",
+        "evidence": [
+          "E12"
+        ]
+      },
+      {
+        "name": "告警触发时长",
+        "value": 900,
+        "unit": "s",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "name": "主机睡眠次数",
+        "value": 4,
+        "unit": "次",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "name": "pong_timeout 断开次数",
+        "value": 6,
+        "unit": "次",
+        "evidence": [
+          "E6"
+        ]
+      }
+    ],
     "findings": [
       {
-        "statement": "trades 表中 ETH-USDT 实时延迟 P99 约为 0.05ms，远低于告警阈值 1000ms",
+        "statement": "ETH-USDT P99 延迟在多个小时超过 1000ms 阈值，00:00 UTC 小时达 30000ms。",
         "evidence": [
-          "E8",
-          "E9",
-          "E10",
-          "E15"
+          "E12"
         ]
       },
       {
-        "statement": "clock_offsets 显示本机时钟与交易所时钟偏差在 ±20ms 范围内，RTT 约 170-200ms，无异常",
+        "statement": "主机在 00:03、00:11、00:15、00:19 UTC 多次进入 Clamshell Sleep，采集进程暂停。",
         "evidence": [
-          "E11"
+          "E7"
         ]
       },
       {
-        "statement": "collector_events 显示多次 pong_timeout 断线重连，但重连后数据采集已恢复",
+        "statement": "23:00 UTC 开始出现 6 次 pong_timeout 断开，WebSocket 连接不稳定。",
         "evidence": [
-          "E13",
-          "E14"
+          "E6"
         ]
       },
       {
-        "statement": "告警声称的 1214ms 延迟与实测 0.05ms 严重不符，疑似 Prometheus 侧计算或采集异常",
+        "statement": "clock_offsets 显示 RTT 约 200ms，offset 在 -2~102ms 之间，网络基础延迟偏高。",
         "evidence": [
-          "E3",
-          "E15"
+          "E13"
+        ]
+      },
+      {
+        "statement": "gaps 表无未补齐断档，对账尚未运行（每日作业未到时间）。",
+        "evidence": [
+          "E5",
+          "E1"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump 和 trades_ts_disorder 失败率为 warn 级预期内水平，非事故。",
+        "evidence": [
+          "E2"
         ]
       }
     ],
     "missing_evidence": [],
-    "observations": [
-      "quality_results 显示 trades_volume_jump 和 trades_ts_ts_disorder 规则失败，但 severity 为 warn，属于预期之内的提示性规则",
-      "collector_events 中有 fault_injected 事件，说明测试环境注入了故障，可能导致告警值异常",
-      "reconcile_daily 表为空，每日对账作业尚未运行或数据未生成"
-    ],
+    "observations": [],
     "suggested_actions": [
       {
-        "reason": "排查 Prometheus 延迟计算管道的数据来源和计算逻辑，确认为何报告 1214ms 而 trades 表实测仅 0.05ms",
+        "reason": "保持笔记本接电源并关闭合盖睡眠（Clamshell Sleep），避免采集进程因主机睡眠而暂停",
+        "risk": "低"
+      },
+      {
+        "reason": "检查 WebSocket 连接的 keepalive 配置，减少 pong_timeout 断开的频率",
+        "risk": "低"
+      },
+      {
+        "reason": "次日每日作业运行后，用 reconcile_status 确认对账完整率为 1，确保睡眠期间缺失的数据已通过归档补齐",
         "risk": "低"
       }
     ],
@@ -148,189 +196,158 @@
         "id": "E4",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT hour, quantileExact(0.99)(recv_ts - exch_ts) AS p99_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND date >= 2026-12-10 ORDER BY hour"
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:30:00' AND exch_ts < '2026-12-11 00:30:00' GROUP BY inst_id, hour ORDER BY inst_id, hour",
+          "max_rows": 100
         },
-        "by": "model",
-        "outcome": "tool_error",
-        "output": "[sql_error] UNKNOWN_IDENTIFIER：Unknown expression or function identifier `recv_ts` in scope SELECT hour, quantileExact(0.99)(recv_ts - exch_ts) AS p99_ms FROM latency_daily WHERE (inst_id = 'ETH-USDT') AND (date >= ((2026 - 12) - 10)) ORDER BY hour ASC. (UNKNOWN_IDENTIFIER))",
-        "sql": "SELECT hour, quantileExact(0.99)(recv_ts - exch_ts) AS p99_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND date >= 2026-12-10 ORDER BY hour"
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"hour\",\"ws_trades\"],\"rows\":[[\"BTC-USDT\",\"2026-12-10T17:00:00Z\",1569],[\"BTC-USDT\",\"2026-12-10T18:00:00Z\",13573],[\"BTC-USDT\",\"2026-12-10T19:00:00Z\",14305],[\"BTC-USDT\",\"2026-12-10T20:00:00Z\",19042],[\"BTC-USDT\",\"2026-12-10T21:00:00Z\",15699],[\"BTC-USDT\",\"2026-12-10T22:00:00Z\",13453],[\"BTC-USDT\",\"2026-12-10T23:00:00Z\",23678],[\"BTC-USDT\",\"2026-12-11T00:00:00Z\",9255],[\"ETH-USDT\",\"2026-12-10T17:00:00Z\",739],[\"ETH-USDT\",\"2026-12-10T18:00:00Z\",7340],[\"ETH-USDT\",\"2026-12-10T19:00:00Z\",7750],[\"ETH-USDT\",\"2026-12-10T20:00:00Z\",7977],[\"ETH-USDT\",\"2026-12-10T21:00:00Z\",6352],[\"ETH-USDT\",…（截断）",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:30:00' AND exch_ts < '2026-12-11 00:30:00' GROUP BY inst_id, hour ORDER BY inst_id, hour"
       },
       {
         "id": "E5",
-        "tool": "sql_schema",
-        "args": {},
-        "by": "model",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status",
+          "max_rows": 50
+        },
+        "by": "rule",
         "outcome": "ok",
-        "output": "{\"database\":\"ticktrace_oncall_eval\",\"tables\":{\"ashare_adj_factor\":[[\"code\",\"LowCardinality(String)\"],[\"ex_date\",\"Date\"],[\"fore_factor\",\"Decimal(18, 8)\"],[\"back_factor\",\"Decimal(18, 8)\"],[\"adjust_factor\",\"Decimal(18, 8)\"],[\"batch_id\",\"String\"],[\"raw_file\",\"String\"],[\"raw_offset\",\"UInt64\"],[\"ver\",\"UInt64\"],[\"ingested_at\",\"DateTime64(3, 'UTC')\"]],\"ashare_daily\":[[\"code\",\"LowCardinality(String)\"],[\"trade_date\",\"Date\"],[\"open\",\"Decimal(18, 8)\"],[\"high\",\"Decimal(18, 8)\"],[\"low\",\"Decimal(18, 8)\"],[\"close\",\"Decimal(18, 8)\"],[\"preclose\",\"Decimal(18, 8)\"],[\"volume\",\"UInt64\"],[\"amount\",\"Decimal(24, 8)\"],…（截断）"
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":5.3}",
+        "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
         "id": "E6",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT trade_date, hour, p99_ms, offset_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND trade_date >= 2026-12-10 ORDER BY trade_date, hour"
+          "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:30:00' AND ts < '2026-12-11 00:30:00' GROUP BY kind, detail ORDER BY first_ts",
+          "max_rows": 30
         },
-        "by": "model",
-        "outcome": "tool_error",
-        "output": "[sql_error] ILLEGAL_TYPE_OF_ARGUMENT：Illegal types of arguments (Date, Int64) of function greaterOrEquals: In scope SELECT trade_date, hour, p99_ms, offset_ms FROM latency_daily WHERE (inst_id = 'ETH-USDT') AND (trade_date >= ((2026 - 12) - 10)) ORDER BY trade_date ASC, hour ASC. (ILLEGAL_TYPE_OF_ARGUMENT))",
-        "sql": "SELECT trade_date, hour, p99_ms, offset_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND trade_date >= 2026-12-10 ORDER BY trade_date, hour"
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"kind\",\"detail\",\"n\",\"first_ts\",\"last_ts\"],\"rows\":[[\"connect\",\"wss://ws.okx.com/ws/v5/public\",8,\"2026-12-10T17:50:10.991000Z\",\"2026-12-11T00:22:44.707000Z\"],[\"connect\",\"wss://ws.okx.com/ws/v5/business\",7,\"2026-12-10T17:50:11.022000Z\",\"2026-12-11T00:22:44.614000Z\"],[\"fault_kill_ws\",\"business\",1,\"2026-12-10T17:55:52.101000Z\",\"2026-12-10T17:55:52.101000Z\"],[\"disconnect\",\"fault_injected\",2,\"2026-12-10T17:55:52.429000Z\",\"2026-12-10T17:56:17.368000Z\"],[\"recovered\",\"first data after reconnect\",9,\"2026-12-10T17:55:53.729000Z\",\"2026-12-11T00:22:45.132000Z\"],[\"fault_kill_ws\",\"public\",1,\"2026-…（截断）",
+        "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:30:00' AND ts < '2026-12-11 00:30:00' GROUP BY kind, detail ORDER BY first_ts"
       },
       {
         "id": "E7",
-        "tool": "run_sql",
+        "tool": "host_power_log",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT trade_date, hour, p99_ms, offset_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND trade_date >= toDate('2026-12-10') ORDER BY trade_date, hour"
+          "start": "2026-12-10T00:30:00Z",
+          "end": "2026-12-11T00:30:00Z",
+          "min_minutes": 10,
+          "max_events": 10
         },
-        "by": "model",
+        "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"latency_daily\"],\"elapsed_ms\":4.6}",
-        "sql": "SELECT trade_date, hour, p99_ms, offset_ms FROM latency_daily WHERE inst_id = 'ETH-USDT' AND trade_date >= toDate('2026-12-10') ORDER BY trade_date, hour"
+        "output": "{\"query\":{\"start\":\"2026-12-10T00:30:00Z\",\"end\":\"2026-12-11T00:30:00Z\",\"min_minutes\":10},\"counts\":{\"sleep\":5,\"wake\":4,\"darkwake\":1},\"asleep_periods\":[],\"short_periods_omitted\":4,\"events\":[{\"ts\":\"2026-12-11T00:03:01Z\",\"kind\":\"sleep\",\"reason\":\"Clamshell Sleep\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:03:18Z\",\"kind\":\"wake\",\"reason\":\"lid,user_activity\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:11:51Z\",\"kind\":\"sleep\",\"reason\":\"Clamshell Sleep\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:13:15Z\",\"kind\":\"wake\",\"reason\":\"lid,user_activity\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:15:54Z\",\"kind\":\"sleep\",\"reason…（截断）"
       },
       {
         "id": "E8",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-10 16:00:00' AND source = 'ws'"
+          "sql": "SELECT inst_id, hour, p99_ms FROM latency_daily WHERE trade_date = '2026-12-10' AND inst_id = 'ETH-USDT' ORDER BY hour",
+          "max_rows": 24
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"p99_ms\"],\"rows\":[[0.001]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":7.5}",
-        "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-10 16:00:00' AND source = 'ws'"
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":24,\"tables\":[\"latency_daily\"],\"elapsed_ms\":6.1}",
+        "sql": "SELECT inst_id, hour, p99_ms FROM latency_daily WHERE trade_date = '2026-12-10' AND inst_id = 'ETH-USDT' ORDER BY hour"
       },
       {
         "id": "E9",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND source = 'ws'"
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileExactWeighted(0.99)(recv_ts - exch_ts) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour",
+          "max_rows": 24
         },
         "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"p99_ms\"],\"rows\":[[0.048]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":11.0}",
-        "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND source = 'ws'"
+        "outcome": "tool_error",
+        "output": "[sql_error] NUMBER_OF_ARGUMENTS_DOESNT_MATCH：Aggregate function quantileExactWeighted requires two arguments. (NUMBER_OF_ARGUMENTS_DOESNT_MATCH))",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileExactWeighted(0.99)(recv_ts - exch_ts) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour"
       },
       {
         "id": "E10",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-10 23:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(recv_ts - exch_ts) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour",
+          "max_rows": 24
         },
         "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"p99_ms\"],\"rows\":[[0.001]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":14.7}",
-        "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-10 23:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
+        "outcome": "tool_error",
+        "output": "[sql_error] ILLEGAL_TYPE_OF_ARGUMENT：Illegal type Decimal(18, 6) of argument for aggregate function quantileTiming. (ILLEGAL_TYPE_OF_ARGUMENT))",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(recv_ts - exch_ts) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour"
       },
       {
         "id": "E11",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT ts, offset_ms, rtt_ms FROM clock_offsets ORDER BY ts DESC LIMIT 20"
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(toFloat64(recv_ts - exch_ts)) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour",
+          "max_rows": 24
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"ts\",\"offset_ms\",\"rtt_ms\"],\"rows\":[[\"2026-12-11T00:26:51.741000Z\",12.681396484375,181.117553],[\"2026-12-11T00:19:01.557000Z\",12.755615234375,192.607061],[\"2026-12-11T00:10:34.313000Z\",4.970703125,172.539406],[\"2026-12-11T00:05:32.330000Z\",4.8671875,174.871716],[\"2026-12-11T00:00:15.800000Z\",-1.843017578125,174.205836],[\"2026-12-10T23:55:13.742000Z\",0.083740234375,192.354979],[\"2026-12-10T23:50:11.694000Z\",-1.71484375,191.126188],[\"2026-12-10T23:45:09.561000Z\",2.697998046875,179.193428],[\"2026-12-10T23:40:07.528000Z\",-11.92138671875,203.982321],[\"2026-12-10T23:35:05.345000Z\",1.08593…（截断）",
-        "sql": "SELECT ts, offset_ms, rtt_ms FROM clock_offsets ORDER BY ts DESC LIMIT 20"
+        "output": "{\"columns\":[\"inst_id\",\"hour\",\"n\",\"p99_ms\"],\"rows\":[[\"ETH-USDT\",\"2026-12-10T17:00:00Z\",739,0.0],[\"ETH-USDT\",\"2026-12-10T18:00:00Z\",7340,0.001],[\"ETH-USDT\",\"2026-12-10T19:00:00Z\",7750,0.001],[\"ETH-USDT\",\"2026-12-10T20:00:00Z\",7977,0.0],[\"ETH-USDT\",\"2026-12-10T21:00:00Z\",6352,0.0],[\"ETH-USDT\",\"2026-12-10T22:00:00Z\",7832,0.001],[\"ETH-USDT\",\"2026-12-10T23:00:00Z\",11934,0.0],[\"ETH-USDT\",\"2026-12-11T00:00:00Z\",2415,0.047]],\"row_count\":8,\"truncated\":false,\"max_rows\":24,\"tables\":[\"trades\"],\"elapsed_ms\":30.3}\n注意：这条 SQL 把两个时间列直接相减，ClickHouse 给出的单位是秒（可带小数），不是毫秒；要毫秒请用 dateDiff('millisecond', 早的列, 晚的列)。",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(toFloat64(recv_ts - exch_ts)) / 1000 AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour"
       },
       {
         "id": "E12",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE inst_id = 'ETH-USDT' OR inst_id IS NULL ORDER BY ts DESC LIMIT 30"
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(dateDiff('millisecond', exch_ts, recv_ts)) AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour",
+          "max_rows": 24
         },
         "by": "model",
-        "outcome": "tool_error",
-        "output": "[sql_error] UNKNOWN_IDENTIFIER：Unknown expression or function identifier `inst_id` in scope SELECT ts, kind, detail, duration_ms FROM collector_events WHERE (inst_id = 'ETH-USDT') OR (inst_id IS NULL) ORDER BY ts DESC LIMIT 30. (UNKNOWN_IDENTIFIER))",
-        "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE inst_id = 'ETH-USDT' OR inst_id IS NULL ORDER BY ts DESC LIMIT 30"
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"hour\",\"n\",\"p99_ms\"],\"rows\":[[\"ETH-USDT\",\"2026-12-10T17:00:00Z\",739,415.0],[\"ETH-USDT\",\"2026-12-10T18:00:00Z\",7340,1616.0],[\"ETH-USDT\",\"2026-12-10T19:00:00Z\",7750,1307.0],[\"ETH-USDT\",\"2026-12-10T20:00:00Z\",7977,785.0],[\"ETH-USDT\",\"2026-12-10T21:00:00Z\",6352,576.0],[\"ETH-USDT\",\"2026-12-10T22:00:00Z\",7832,1235.0],[\"ETH-USDT\",\"2026-12-10T23:00:00Z\",11934,994.0],[\"ETH-USDT\",\"2026-12-11T00:00:00Z\",2415,30000.0]],\"row_count\":8,\"truncated\":false,\"max_rows\":24,\"tables\":[\"trades\"],\"elapsed_ms\":7.3}",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS n, quantileTiming(0.99)(dateDiff('millisecond', exch_ts, recv_ts)) AS p99_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND exch_ts >= '2026-12-10T17:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, hour ORDER BY hour"
       },
       {
         "id": "E13",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events ORDER BY ts DESC LIMIT 30"
+          "sql": "SELECT ts, offset_ms, rtt_ms FROM clock_offsets WHERE ts >= '2026-12-10T17:00:00' AND ts < '2026-12-11T00:30:00' ORDER BY ts LIMIT 20",
+          "max_rows": 20
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"ts\",\"kind\",\"detail\",\"duration_ms\"],\"rows\":[[\"2026-12-11T00:22:45.132000Z\",\"recovered\",\"first data after reconnect\",1365.426319],[\"2026-12-11T00:22:44.782000Z\",\"recovered\",\"first data after reconnect\",1016.4492650000001],[\"2026-12-11T00:22:44.707000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\",0.0],[\"2026-12-11T00:22:44.614000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\",0.0],[\"2026-12-11T00:22:43.766000Z\",\"disconnect\",\"pong_timeout\",0.0],[\"2026-12-11T00:22:43.766000Z\",\"disconnect\",\"pong_timeout\",0.0],[\"2026-12-11T00:18:46.345000Z\",\"recovered\",\"first data after reconnect\",1877.4175…（截断）",
-        "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events ORDER BY ts DESC LIMIT 30"
+        "output": "{\"columns\":[\"ts\",\"offset_ms\",\"rtt_ms\"],\"rows\":[[\"2026-12-10T17:50:10.696000Z\",102.220458984375,368.907],[\"2026-12-10T17:55:21.250000Z\",6.658447265625,198.465],[\"2026-12-10T17:58:24.304000Z\",10.20068359375,183.606951],[\"2026-12-10T18:03:26.230000Z\",7.243408203125,177.323241],[\"2026-12-10T18:08:28.183000Z\",7.957763671875,177.910824],[\"2026-12-10T18:13:30.162000Z\",8.353271484375,189.060954],[\"2026-12-10T18:18:32.220000Z\",11.81591796875,192.436339],[\"2026-12-10T18:23:34.283000Z\",9.23779296875,205.789411],[\"2026-12-10T18:28:36.390000Z\",3.939453125,190.725987],[\"2026-12-10T18:33:38.395000Z\",-0.87353…（截断）",
+        "sql": "SELECT ts, offset_ms, rtt_ms FROM clock_offsets WHERE ts >= '2026-12-10T17:00:00' AND ts < '2026-12-11T00:30:00' ORDER BY ts LIMIT 20"
       },
       {
         "id": "E14",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= '2026-12-10 23:00:00' ORDER BY ts"
+          "sql": "SELECT inst_id, dateDiff('millisecond', exch_ts, recv_ts) AS latency_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11T00:00:00Z' ORDER BY latency_ms DESC LIMIT 10",
+          "max_rows": 10
         },
         "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"ts\",\"kind\",\"detail\",\"duration_ms\"],\"rows\":[[\"2026-12-10T23:00:12.580000Z\",\"disconnect\",\"pong_timeout\",0.0],[\"2026-12-10T23:00:13.320000Z\",\"disconnect\",\"pong_timeout\",0.0],[\"2026-12-10T23:00:13.489000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\",0.0],[\"2026-12-10T23:00:13.902000Z\",\"recovered\",\"first data after reconnect\",1322.2149729999999],[\"2026-12-10T23:00:15.557000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\",0.0],[\"2026-12-10T23:00:15.721000Z\",\"recovered\",\"first data after reconnect\",2401.533951],[\"2026-12-11T00:18:34.997000Z\",\"disconnect\",\"pong_timeout\",0.0],[\"2026-12-11T00:1…（截断）",
-        "sql": "SELECT ts, kind, detail, duration_ms FROM collector_events WHERE ts >= '2026-12-10 23:00:00' ORDER BY ts"
+        "outcome": "tool_error",
+        "output": "[sql_error] TYPE_MISMATCH：Cannot convert string '2026-12-11T00:00:00Z' to type DateTime('UTC'): while executing function equals on arguments toStartOfHour(__table2.exch_ts) DateTime('UTC') UInt32(size = 0), '2026-12-11T00:00:00Z'_String String Const(size = 0, String(size = 1)). (TYPE_MISMATCH))。改法：时间字面量写成 '2025-01-01 00:00:00'（UTC，空格分隔，不带 T 和 Z）。",
+        "sql": "SELECT inst_id, dateDiff('millisecond', exch_ts, recv_ts) AS latency_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11T00:00:00Z' ORDER BY latency_ms DESC LIMIT 10"
       },
       {
         "id": "E15",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:15:00' AND source = 'ws'"
+          "sql": "SELECT inst_id, dateDiff('millisecond', exch_ts, recv_ts) AS latency_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11 00:00:00' ORDER BY latency_ms DESC LIMIT 10",
+          "max_rows": 10
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"p99_ms\"],\"rows\":[[0.056]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":7.4}",
-        "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:15:00' AND source = 'ws'"
+        "output": "{\"columns\":[\"inst_id\",\"latency_ms\"],\"rows\":[[\"ETH-USDT\",79099],[\"ETH-USDT\",78098],[\"ETH-USDT\",74351],[\"ETH-USDT\",74344],[\"ETH-USDT\",69042],[\"ETH-USDT\",67859],[\"ETH-USDT\",67857],[\"ETH-USDT\",67179],[\"ETH-USDT\",65018],[\"ETH-USDT\",65018]],\"row_count\":10,\"truncated\":false,\"max_rows\":10,\"tables\":[\"trades\"],\"elapsed_ms\":12.5}",
+        "sql": "SELECT inst_id, dateDiff('millisecond', exch_ts, recv_ts) AS latency_ms FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11 00:00:00' ORDER BY latency_ms DESC LIMIT 10"
       },
       {
         "id": "E16",
         "tool": "run_sql",
         "args": {
-          "max_rows": 50,
-          "sql": "SELECT count() FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
+          "sql": "SELECT inst_id, toStartOfMinute(exch_ts) AS minute, count() AS n FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11 00:00:00' GROUP BY inst_id, minute ORDER BY minute",
+          "max_rows": 60
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"count()\"],\"rows\":[[2415]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":8.7}",
-        "sql": "SELECT count() FROM trades WHERE inst_id = 'ETH-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
-      },
-      {
-        "id": "E17",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 50,
-          "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'BTC-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"p99_ms\"],\"rows\":[[0.058]],\"row_count\":1,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":13.9}",
-        "sql": "SELECT quantileExact(0.99)(toUInt64(recv_ts) - toUInt64(exch_ts)) / 1000 AS p99_ms FROM trades WHERE inst_id = 'BTC-USDT' AND recv_ts >= '2026-12-11 00:00:00' AND recv_ts < '2026-12-11 00:30:00' AND source = 'ws'"
-      },
-      {
-        "id": "E18",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 50,
-          "sql": "SELECT trade_date, inst_id, completeness, passed, ws_count, live_count, archive_count, db_count FROM reconcile_daily WHERE trade_date >= toDate('2026-12-09') ORDER BY trade_date, inst_id"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"reconcile_daily\"],\"elapsed_ms\":3.5}",
-        "sql": "SELECT trade_date, inst_id, completeness, passed, ws_count, live_count, archive_count, db_count FROM reconcile_daily WHERE trade_date >= toDate('2026-12-09') ORDER BY trade_date, inst_id"
-      },
-      {
-        "id": "E19",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 20,
-          "sql": "SELECT inst_id, count() AS cnt, min(recv_ts) AS first_recv, max(recv_ts) AS last_recv FROM trades GROUP BY inst_id ORDER BY cnt DESC"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"cnt\",\"first_recv\",\"last_recv\"],\"rows\":[[\"BTC-USDT\",916627,\"2026-12-10T17:40:49.329939Z\",\"2026-12-11T00:29:58.638207Z\"],[\"ETH-USDT\",402026,\"2026-12-10T17:45:42.129812Z\",\"2026-12-11T00:29:55.679430Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":20,\"tables\":[\"trades\"],\"elapsed_ms\":16.7}",
-        "sql": "SELECT inst_id, count() AS cnt, min(recv_ts) AS first_recv, max(recv_ts) AS last_recv FROM trades GROUP BY inst_id ORDER BY cnt DESC"
+        "output": "{\"columns\":[\"inst_id\",\"minute\",\"n\"],\"rows\":[[\"ETH-USDT\",\"2026-12-11T00:00:00Z\",230],[\"ETH-USDT\",\"2026-12-11T00:01:00Z\",50],[\"ETH-USDT\",\"2026-12-11T00:02:00Z\",57],[\"ETH-USDT\",\"2026-12-11T00:03:00Z\",97],[\"ETH-USDT\",\"2026-12-11T00:04:00Z\",148],[\"ETH-USDT\",\"2026-12-11T00:05:00Z\",161],[\"ETH-USDT\",\"2026-12-11T00:06:00Z\",221],[\"ETH-USDT\",\"2026-12-11T00:07:00Z\",67],[\"ETH-USDT\",\"2026-12-11T00:08:00Z\",85],[\"ETH-USDT\",\"2026-12-11T00:09:00Z\",33],[\"ETH-USDT\",\"2026-12-11T00:10:00Z\",49],[\"ETH-USDT\",\"2026-12-11T00:11:00Z\",62],[\"ETH-USDT\",\"2026-12-11T00:12:00Z\",44],[\"ETH-USDT\",\"2026-12-11T00:13:00Z\",131],[\"ETH…（截断）",
+        "sql": "SELECT inst_id, toStartOfMinute(exch_ts) AS minute, count() AS n FROM trades WHERE source = 'ws' AND inst_id = 'ETH-USDT' AND toStartOfHour(exch_ts) = '2026-12-11 00:00:00' GROUP BY inst_id, minute ORDER BY minute"
       }
     ]
   }
