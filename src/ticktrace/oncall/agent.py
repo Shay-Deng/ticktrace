@@ -34,7 +34,12 @@ class Limits:
     max_seconds: float = 300.0
     max_consecutive_errors: int = 3
     # 单次工具结果进模型上下文的字符上限：让多数请求的输入停在 32K token 以内的最低价档
-    max_tool_chars: int = 12_000
+    max_tool_chars: int = 6_000
+    # 只有最近这么多条工具结果保留全文，更早的压成开头一段（完整输出仍在证据里）
+    keep_recent_tools: int = 4
+    compressed_chars: int = 600
+    # 模型调用达到这个次数后，在工具结果后提醒剩余预算
+    nudge_after: int = 8
 
 
 @dataclass(slots=True)
@@ -100,6 +105,16 @@ class ToolSession:
             return text
         return text[: self.max_chars] + f"\n…（输出超过 {self.max_chars} 字符已截断，请缩小时间范围或行数）"
 
+    async def peek(self, name: str, args: dict[str, Any]) -> Evidence | None:
+        """调用工具但不记为证据（例如取表结构放进提示词）；不可用时返回 None。"""
+        if name not in self.names:
+            return None
+        r = await self.client.call_tool(name, args)
+        if r.is_error or r.structured_content is None:
+            return None
+        text = json.dumps(r.structured_content, ensure_ascii=False, separators=(",", ":"), default=str)
+        return Evidence("-", name, args, "rule", True, "ok", text, 0.0)
+
     async def call(self, name: str, args: dict[str, Any], *, by: str) -> Evidence:
         t0 = time.perf_counter()
         r = await self.client.call_tool(name, args)
@@ -143,6 +158,25 @@ class Outcome:
 
 def _tool_msg(call_id: str, content: str) -> dict[str, Any]:
     return {"role": "tool", "tool_call_id": call_id, "content": content}
+
+
+COMPRESSED_NOTE = "\n…（较早的工具结果已压缩，只留开头；需要细节请缩小范围重新查询）"
+
+
+def compact_history(messages: list[dict[str, Any]], *, keep: int, chars: int) -> int:
+    """把较早的长工具结果压成开头一段，返回本次压缩的条数。
+
+    每轮都把全部历史发给模型，早先步骤的长输出会在之后每一轮重复计费；模型通常已在
+    自己的回复里写下了从中得到的结论。
+    """
+    tool_idx = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
+    done = 0
+    for i in tool_idx[: max(0, len(tool_idx) - keep)]:
+        content = str(messages[i].get("content", ""))
+        if len(content) > chars + len(COMPRESSED_NOTE) and not content.endswith(COMPRESSED_NOTE):
+            messages[i] = {**messages[i], "content": content[:chars] + COMPRESSED_NOTE}
+            done += 1
+    return done
 
 
 async def run_agent(
@@ -217,6 +251,7 @@ async def run_agent(
             stop = limit_reached()
             if stop:
                 break
+            compact_history(messages, keep=limits.keep_recent_tools, chars=limits.compressed_chars)
             msg = await ask(all_tools, None, "investigate")
             calls = msg.get("tool_calls") or []
             if not calls:
@@ -283,6 +318,16 @@ async def run_agent(
                 if ev.outcome != "invalid_args":
                     progressed = True
             consecutive = 0 if progressed else consecutive + 1
+            if (
+                submitted is None
+                and usage.model_calls >= limits.nudge_after
+                and messages[-1]["role"] == "tool"
+            ):
+                used = usage.prompt_tokens + usage.completion_tokens
+                messages[-1]["content"] += (
+                    f"\n（预算提醒：已调用模型 {usage.model_calls} 次，上限 {limits.max_steps} 次；"
+                    f"已用 token {used:,}，上限 {limits.max_tokens:,}。证据够了就调用 submit_report。）"
+                )
         if submitted is not None:
             stop = "submitted"
         else:
@@ -295,14 +340,31 @@ async def run_agent(
                 }
             )
             choice = {"type": "function", "function": {"name": "submit_report"}}
-            msg = await ask([SUBMIT_TOOL], choice, "forced_final")
-            for call in msg.get("tool_calls") or []:
-                if call["function"]["name"] == "submit_report":
+            compact_history(messages, keep=limits.keep_recent_tools, chars=limits.compressed_chars)
+            # 强制提交不合格时把问题告诉模型，再给一次机会；两次都不合格才记为失败
+            for phase in ("forced_final", "forced_retry"):
+                msg = await ask([SUBMIT_TOOL], choice, phase)
+                problems: list[str] = ["没有调用 submit_report"]
+                for call in msg.get("tool_calls") or []:
+                    if call["function"]["name"] != "submit_report":
+                        messages.append(_tool_msg(call["id"], "[rejected] 现在只能调用 submit_report。"))
+                        continue
                     v = parse_submit(call["function"].get("arguments") or "")
-                    note(call, "submitted" if v.report else "invalid_report")
-                    if v.report:
+                    note(call, "submitted" if v.report else "invalid_report", {"problems": v.problems})
+                    if v.report and submitted is None:
                         submitted = v.report
-                        break
+                        messages.append(_tool_msg(call["id"], "已收到结论。"))
+                    else:
+                        problems = v.problems or problems
+                        messages.append(
+                            _tool_msg(
+                                call["id"], "[invalid_report] " + "；".join(problems) + "。请修正后重新提交。"
+                            )
+                        )
+                if submitted is not None:
+                    break
+                if not msg.get("tool_calls"):
+                    messages.append({"role": "user", "content": "请调用 submit_report 提交结论。"})
             stop = f"forced:{stop}" if submitted else f"failed:{stop}"
     except ModelError as exc:
         usage.seconds = clock() - t0

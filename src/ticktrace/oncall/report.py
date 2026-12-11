@@ -171,6 +171,29 @@ class Validated:
     problems: list[str] = field(default_factory=list)
 
 
+# 这些字段应是数组或对象；有的模型会把它们再编码成 JSON 字符串传过来，按原意解开
+NESTED_FIELDS = frozenset(
+    {
+        "window",
+        "key_facts",
+        "findings",
+        "missing_evidence",
+        "observations",
+        "suggested_actions",
+        "security_notes",
+    }
+)
+
+
+def _decode_nested(key: str, value: Any) -> Any:
+    if key in NESTED_FIELDS and isinstance(value, str) and value.strip()[:1] in ("[", "{"):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
 def parse_submit(raw: str) -> Validated:
     """校验 submit_report 的参数。问题严重（不是 JSON、缺必填字段、枚举值不对）时 report 为空字典。"""
     try:
@@ -179,6 +202,7 @@ def parse_submit(raw: str) -> Validated:
         return Validated({}, ["参数不是合法的 JSON"])
     if not isinstance(data, dict):
         return Validated({}, ["参数必须是 JSON 对象"])
+    data = {k: _decode_nested(k, v) for k, v in data.items()}
     problems = []
     for key, allowed in (("status", STATUSES), ("category", CATEGORIES), ("severity", SEVERITIES)):
         if data.get(key) not in allowed:

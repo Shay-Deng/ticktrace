@@ -14,6 +14,7 @@ from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from ticktrace.oncall.agent import Limits, Outcome, ToolSession, run_agent
+from ticktrace.oncall.facts import health_calls, rule_findings, schema_brief
 from ticktrace.oncall.model import ChatModel
 from ticktrace.oncall.pricing import Price
 from ticktrace.oncall.prompt import Trigger, day_window, system_prompt, task_text
@@ -27,10 +28,10 @@ def _iso(ts: datetime) -> str:
 
 
 def pregather_calls(trigger: Trigger) -> list[tuple[str, dict[str, Any]]]:
-    """规则先判要取的证据：日报、对账、未通过的质量规则、告警。"""
+    """规则先判要取的证据：日报、对账、未通过的质量规则、告警，再加通用健康检查（facts.health_calls）。"""
     calls: list[tuple[str, dict[str, Any]]] = []
     if trigger.day is not None:
-        start, _ = day_window(trigger.day)
+        start, end = day_window(trigger.day)
         calls += [
             ("daily_report", {"day": trigger.day.isoformat()}),
             (
@@ -60,6 +61,10 @@ def pregather_calls(trigger: Trigger) -> list[tuple[str, dict[str, Any]]]:
             ),
         ]
     calls.append(("active_alerts", {}))
+    if trigger.day is not None:
+        calls += health_calls(start, min(end, trigger.now), alert=False)
+    else:
+        calls += health_calls(trigger.now - timedelta(days=1), trigger.now, alert=True)
     return calls
 
 
@@ -94,8 +99,16 @@ async def run_oncall(
             await session.call(name, args, by="rule")
         pre = list(session.evidence)
         level, reasons = rule_severity(pre)
+        window_end = min(day_window(trigger.day)[1], trigger.now) if trigger.day else trigger.now
+        findings = rule_findings(
+            pre,
+            day=trigger.day.isoformat() if trigger.day else None,
+            window_end=window_end,
+            alert=trigger.day is None,
+        )
+        schema = schema_brief(await session.peek("sql_schema", {}))
         system = system_prompt()
-        task = task_text(trigger, evidence_block(pre))
+        task = task_text(trigger, evidence_block(pre), findings=findings, schema=schema)
         outcome: Outcome = await run_agent(
             model, session, tools, system=system, task=task, price=price, limits=limits
         )
