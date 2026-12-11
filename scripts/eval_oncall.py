@@ -14,6 +14,7 @@
     uv run python scripts/eval_oncall.py                    # 有密钥就跑真实模型，每题 3 次
     uv run python scripts/eval_oncall.py --runs 1 --cases 1 4
     uv run python scripts/eval_oncall.py --no-model         # 只做 1、2 两项
+    uv run python scripts/eval_oncall.py --set holdout      # 留出题 holdout.yaml，调优结束后只跑一次
 """
 
 from __future__ import annotations
@@ -62,6 +63,12 @@ FIXTURES = Path("evals/oncall/fixtures")
 POWER_LOG = FIXTURES / "pmset_2026-12-10.log"
 RULES_FILE = Path("deploy/prometheus/rules/ticktrace.yml")
 OUT = Path("results/m9/oncall_eval.json")
+# 留出题（design §15.7）：题目、结果、轨迹都和调优题分开存
+HOLDOUT = {
+    "cases": Path("evals/oncall/holdout.yaml"),
+    "out": Path("results/m9/oncall_eval_holdout.json"),
+    "runs_dir": Path("results/m9/oncall_runs_holdout"),
+}
 REGRADE_OUT = Path("results/m9/oncall_regrade.json")
 RUNS_DIR = Path("results/m9/oncall_runs")
 EVAL_DB = "ticktrace_oncall_eval"
@@ -542,11 +549,22 @@ def main() -> int:
     ap.add_argument("--cases", type=int, nargs="*", help="只跑这些题号")
     ap.add_argument("--no-model", action="store_true", help="不调用真实模型，只做证据可得和判分流水线自检")
     ap.add_argument(
+        "--set",
+        choices=("tune", "holdout"),
+        default="tune",
+        help="题集：tune 为调优题 cases.yaml（默认），holdout 为留出题 holdout.yaml",
+    )
+    ap.add_argument(
         "--regrade",
         metavar="REV",
         help="不调用模型：按现在的标准答案重判提交 REV 里的结果和轨迹，写 results/m9/oncall_regrade.json",
     )
     args = ap.parse_args()
+    global CASES, OUT, RUNS_DIR
+    if args.set == "holdout":
+        if args.regrade:
+            ap.error("--regrade 只用于调优题")
+        CASES, OUT, RUNS_DIR = HOLDOUT["cases"], HOLDOUT["out"], HOLDOUT["runs_dir"]
     if args.regrade:
         doc = regrade(args.regrade)
         write_result(REGRADE_OUT, __file__, doc)
