@@ -177,7 +177,7 @@ truncated 表示后面还有；要做全量统计请用 run_sql。"""
 
     @server.tool(annotations=READ_ONLY)
     def daily_report(
-        day: Annotated[date, Field(description="交易日（UTC+8），如 2026-12-08")],
+        day: Annotated[date, Field(description="交易日（UTC+8），如 2025-01-01")],
     ) -> dict[str, Any]:
         """读某个交易日的日报（reports/daily/{日期}.json）：对账、当日成交按来源、断档、订单簿校验、延迟、\
 连接、数据质量。summary 是对账结论和未通过的质量规则。"""

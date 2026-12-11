@@ -780,7 +780,7 @@ async def test_stdio_server_process(tmp_path: Path) -> None:
                 "to type DateTime64(3, 'UTC')",
                 code=53,
             ),
-            "'2026-12-11 00:00:00'",
+            "'2025-01-01 00:00:00'",
         ),
     ],
 )

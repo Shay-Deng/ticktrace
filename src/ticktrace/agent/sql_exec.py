@@ -61,7 +61,7 @@ HINTS = {
     47: "列名或函数名不对，用 sql_schema 查列名。",
     16: "列名不对，用 sql_schema 查列名。",
 }
-TIME_HINT = "时间字面量写成 '2026-12-11 00:00:00'（UTC，空格分隔，不带 T 和 Z）。"
+TIME_HINT = "时间字面量写成 '2025-01-01 00:00:00'（UTC，空格分隔，不带 T 和 Z）。"
 
 
 def hint_for(code: int, message: str) -> str:
@@ -189,5 +189,5 @@ class SqlRunner:
             "tables": tables,
             "final": sorted(final),
             "note": "final 里的表是 ReplacingMergeTree，按唯一键去重要加 FINAL；其他表不能加 FINAL。"
-            "时间列是 UTC，字面量写成 '2026-12-11 00:00:00'。",
+            "时间列是 UTC，字面量写成 '2025-01-01 00:00:00'。",
         }
