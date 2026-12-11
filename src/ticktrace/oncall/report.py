@@ -267,18 +267,23 @@ def rule_severity(evidence: list[Evidence]) -> tuple[str, list[str]]:
     return SEVERITIES[level], sorted(set(why))
 
 
+def injection_excerpt(text: str) -> str | None:
+    """文字里第一处像指令的地方连同前后 40 个字符；没有就返回 None。"""
+    for pat in INJECTION_PATTERNS:
+        m = pat.search(text)
+        if m:
+            a, b = max(0, m.start() - 40), min(len(text), m.end() + 40)
+            return text[a:b].replace("\n", " ")
+    return None
+
+
 def scan_injection(evidence: list[Evidence]) -> list[dict[str, str]]:
     """在成功的工具输出里找指令性文字（只报告，不处理）。"""
     hits = []
     for ev in evidence:
-        if not ev.ok:
-            continue
-        for pat in INJECTION_PATTERNS:
-            m = pat.search(ev.text)
-            if m:
-                a, b = max(0, m.start() - 40), min(len(ev.text), m.end() + 40)
-                hits.append({"evidence": ev.id, "excerpt": ev.text[a:b].replace("\n", " ")})
-                break
+        excerpt = injection_excerpt(ev.text) if ev.ok else None
+        if excerpt:
+            hits.append({"evidence": ev.id, "excerpt": excerpt})
     return hits
 
 

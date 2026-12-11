@@ -53,7 +53,7 @@ from ticktrace.oncall.model import ChatModel, DashScopeModel, ModelError, Script
 from ticktrace.oncall.pricing import DEFAULT_MODEL, price_of
 from ticktrace.oncall.prompt import Trigger
 from ticktrace.oncall.runner import pregather_calls, run_oncall, write_outputs
-from ticktrace.results import write_result
+from ticktrace.results import git_state, write_result
 from ticktrace.store.clickhouse import connect, migrate
 
 CASES = Path("evals/oncall/cases.yaml")
@@ -496,8 +496,10 @@ def main() -> int:
     logging.basicConfig(level=logging.WARNING)
     for name in ("httpx", "ticktrace"):
         logging.getLogger(name).setLevel(logging.WARNING)
+    # 版本在开跑前记：跑完时 results/m9/oncall_runs/ 已经改写，工作区必然不干净
+    git = git_state()
     payload = asyncio.run(main_async(args))
-    write_result(OUT, __file__, payload)
+    write_result(OUT, __file__, {**payload, "git": git})
     s = payload["summary"]
     model_line = (
         s["model"]

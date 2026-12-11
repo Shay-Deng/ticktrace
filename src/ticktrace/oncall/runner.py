@@ -14,7 +14,13 @@ from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from ticktrace.oncall.agent import Limits, Outcome, ToolSession, run_agent
-from ticktrace.oncall.facts import health_calls, review_submission, rule_findings, schema_brief
+from ticktrace.oncall.facts import (
+    health_calls,
+    injection_findings,
+    review_submission,
+    rule_findings,
+    schema_brief,
+)
 from ticktrace.oncall.model import ChatModel
 from ticktrace.oncall.pricing import Price
 from ticktrace.oncall.prompt import Trigger, day_window, system_prompt, task_text
@@ -115,7 +121,7 @@ async def run_oncall(
             day=trigger.day.isoformat() if trigger.day else None,
             window_end=window_end,
             alert=trigger.day is None,
-        )
+        ) + injection_findings(pre)
         schema = schema_brief(await session.peek("sql_schema", {}))
         system = system_prompt()
         task = task_text(trigger, evidence_block(pre), findings=[f.text for f in findings], schema=schema)
