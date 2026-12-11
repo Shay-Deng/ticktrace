@@ -233,7 +233,7 @@ def test_ashare_adjusted_join_and_nulls() -> None:
 def test_ashare_raw() -> None:
     row = (date(2021, 6, 23), *[Decimal("1.00000000")] * 5, 100, Decimal("1.5"), 1, 0)
     db = FakeDB({"FROM ashare_daily FINAL": [row, row]})
-    q = {"code": "sh.601012", "start": "2021-06-01", "end": "2021-06-30", "limit": 1}
+    q: dict[str, Any] = {"code": "sh.601012", "start": "2021-06-01", "end": "2021-06-30", "limit": 1}
     body = make(db).get("/v1/ashare/daily", params=q).json()
     assert body["data"][0]["preclose"] == "1.00000000"
     assert decode_cursor(body["next_cursor"], "ashare_daily", 1) == ["2021-06-23"]
@@ -243,7 +243,7 @@ def test_quality_results_filters_and_desc_cursor() -> None:
     ts = datetime(2026, 12, 10, 20, 0, 0, 123000, tzinfo=UTC)
     row = (ts, "run1", "r1", "null_value", "error", "trades", "scope", 10, 0, 1, 1.5, "{}")
     db = FakeDB({"FROM dq_results": [row, row]})
-    q = {
+    q: dict[str, Any] = {
         "target": "trades",
         "rule": "r1",
         "passed": "true",
@@ -313,6 +313,8 @@ def test_openapi_lists_endpoints() -> None:
         "/v1/ashare/daily",
         "/v1/quality/results",
         "/v1/reconcile/daily",
+        "/v1/universe",
+        "/v1/index-members",
     }
     assert "400" in spec["paths"]["/v1/trades"]["get"]["responses"]
 
@@ -366,3 +368,48 @@ def test_server_timing_header() -> None:
     r = make(FakeDB()).get("/v1/candles", params=TRADES_Q)
     assert r.headers["server-timing"].startswith("app;dur=")
     assert float(r.headers["server-timing"].split("=")[1]) >= 0
+
+
+def test_universe_endpoint_uses_pit() -> None:
+    db = FakeDB({"FROM security_master_hist": [("sh.600000",), ("sz.000001",)]})
+    c = make(db)
+    body = c.get("/v1/universe", params={"date": "2020-01-02"}).json()
+    assert body == {"date": "2020-01-02", "known_at": None, "count": 2, "codes": ["sh.600000", "sz.000001"]}
+    sql, params, _ = db.calls[0]
+    # 复用 pit.py 的双时态 SQL：取 known_from <= known_at 的最新一版
+    assert "argMax(tuple(" in sql
+    assert params["d"] == date(2020, 1, 2)
+    body = c.get(
+        "/v1/universe", params={"date": "2020-01-02", "known_at": "2026-01-01T08:00:00+08:00"}
+    ).json()
+    assert body["known_at"] == "2026-01-01T00:00:00.000Z"
+    assert db.calls[-1][1]["known_at"] == datetime(2026, 1, 1, tzinfo=UTC)
+    bad = c.get("/v1/universe", params={"date": "2020-13-01"})
+    assert (bad.status_code, bad.json()["error"]["code"]) == (400, "invalid_param")
+
+
+def test_index_members_endpoint() -> None:
+    db = FakeDB({"max(update_date)": [(date(2024, 6, 3),)], "update_date = {v:Date}": [("sh.600000",)]})
+    c = make(db)
+    body = c.get("/v1/index-members", params={"index": "zz500", "date": "2024-06-30"}).json()
+    assert body == {
+        "index": "zz500",
+        "date": "2024-06-30",
+        "version": "2024-06-03",
+        "count": 1,
+        "codes": ["sh.600000"],
+    }
+    assert db.calls[0][1] == {"i": "zz500", "d": date(2024, 6, 30)}
+    empty = make(FakeDB({"max(update_date)": [(date(1970, 1, 1),)]}))
+    body = empty.get("/v1/index-members", params={"index": "sz50", "date": "2000-01-01"}).json()
+    assert (body["version"], body["count"]) == (None, 0)
+    assert c.get("/v1/index-members", params={"index": "csi1000", "date": "2024-06-30"}).status_code == 400
+
+
+def test_client_universe_and_index_members() -> None:
+    from ticktrace.client import TickTraceClient
+
+    db = FakeDB({"FROM security_master_hist": [("sh.600000",)], "max(update_date)": [(date(1970, 1, 1),)]})
+    tt = TickTraceClient(http=make(db))
+    assert tt.universe(date(2020, 1, 2), known_at="2026-01-01T00:00:00Z")["codes"] == ["sh.600000"]
+    assert tt.index_members("hs300", "2020-01-02")["version"] is None

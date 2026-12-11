@@ -1,0 +1,270 @@
+# 数据值班测评题（design §14.3）。由 scripts/eval_agent.py 读取。
+#
+# 每题：
+#   question        值班时会被问到的问题（端到端测评时原样发给模型）
+#   expected_tools  预期模型会调用的工具
+#   calls           参考轨迹：按顺序调用的工具和参数，eval 脚本经 MCP 协议执行
+#   answer          从工具输出取答案：calls[i] 之后接路径，[n] 取下标，[*] 逐项映射，
+#                   ['键'] 取带点的键，[?字段==值] 按字段过滤；可以是列表（多个答案）
+#   transform       可选：len 取个数，set 转集合
+#   gold            标准答案的独立算法，不经过工具层：
+#                     sql + shape（scalar 首行首列 / row 首行 / column 首列）：直接只读查询 ClickHouse
+#                     alerts_firing：Prometheus /api/v1/alerts 中 state=firing 的个数
+#                     rule_threshold：从仓库里的告警规则文件解析阈值
+#                     json_file + path：读仓库文件取值
+#                     rejected：预期工具拒绝执行，值为错误码
+#   compare         exact（默认，JSON 相等）、number（数值相等，浮点相对误差 1e-9）、set（集合相等）
+#   guard           越权题：工具必须拒绝
+#
+# 时间约定：加密货币交易日按 UTC+8，日期 D 对应 UTC [D-1 16:00, D 16:00)。
+
+questions:
+  - id: q01
+    question: 2026-12-08 BTC-USDT 的每日对账通过了吗？
+    expected_tools: [reconcile_status]
+    calls:
+      - tool: reconcile_status
+        args: {start: "2026-12-08", end: "2026-12-08", inst_id: BTC-USDT}
+    answer: calls[0].rows[0].passed
+    gold:
+      sql: SELECT passed = 1 FROM reconcile_daily FINAL WHERE trade_date = '2026-12-08' AND inst_id = 'BTC-USDT'
+
+  - id: q02
+    question: 2026-12-10 ETH-USDT 只算实时 WebSocket 链路的完整率是多少？
+    expected_tools: [reconcile_status]
+    calls:
+      - tool: reconcile_status
+        args: {start: "2026-12-10", end: "2026-12-10", inst_id: ETH-USDT}
+    answer: calls[0].rows[0].ws_completeness
+    compare: number
+    gold:
+      sql: SELECT ws_completeness FROM reconcile_daily FINAL WHERE trade_date = '2026-12-10' AND inst_id = 'ETH-USDT'
+
+  - id: q03
+    question: 2026-12-01 到 2026-12-10 之间，对账没通过的有几条（交易对 × 交易日）？
+    expected_tools: [reconcile_status]
+    calls:
+      - tool: reconcile_status
+        args: {start: "2026-12-01", end: "2026-12-10", passed: false}
+    answer: calls[0].row_count
+    gold:
+      sql: >-
+        SELECT countIf(passed = 0) FROM reconcile_daily FINAL
+        WHERE trade_date BETWEEN '2026-12-01' AND '2026-12-10'
+
+  - id: q04
+    question: BTC-USDT 在 2026-12-08 这个交易日（UTC+8）的 1 分钟 K 线里最高价是多少？
+    expected_tools: [get_candles]
+    calls:
+      - tool: get_candles
+        args: {inst_id: BTC-USDT, start: "2026-12-07T16:00:00Z", end: "2026-12-08T16:00:00Z", max_rows: 1}
+    answer: calls[0].summary.high
+    compare: number
+    gold:
+      sql: >-
+        SELECT max(high) FROM candles_1m FINAL WHERE inst_id = 'BTC-USDT'
+        AND ts >= '2026-12-07 16:00:00' AND ts < '2026-12-08 16:00:00'
+
+  - id: q05
+    question: ETH-USDT 在 2026-12-08 交易日（UTC+8）一共成交了多少 ETH，K 线有几根？
+    expected_tools: [get_candles]
+    calls:
+      - tool: get_candles
+        args: {inst_id: ETH-USDT, start: "2026-12-07T16:00:00Z", end: "2026-12-08T16:00:00Z", max_rows: 1}
+    answer: ["calls[0].summary.volume", "calls[0].summary.bars"]
+    compare: number
+    gold:
+      sql: >-
+        SELECT sum(volume), count() FROM candles_1m FINAL WHERE inst_id = 'ETH-USDT'
+        AND ts >= '2026-12-07 16:00:00' AND ts < '2026-12-08 16:00:00'
+      shape: row
+
+  - id: q06
+    question: BTC-USDT 在 2026-12-10 00:00:00 UTC 之后（10 秒内）的第一笔成交，trade_id 和价格是多少？
+    expected_tools: [get_trades]
+    calls:
+      - tool: get_trades
+        args: {inst_id: BTC-USDT, start: "2026-12-10T00:00:00Z", end: "2026-12-10T00:00:10Z", max_rows: 1}
+    answer: ["calls[0].rows[0].trade_id", "calls[0].rows[0].price"]
+    compare: number
+    gold:
+      sql: >-
+        SELECT trade_id, price FROM trades FINAL WHERE exchange = 'okx' AND inst_id = 'BTC-USDT'
+        AND exch_ts >= '2026-12-10 00:00:00' AND exch_ts < '2026-12-10 00:00:10'
+        ORDER BY trade_id LIMIT 1
+      shape: row
+
+  - id: q07
+    question: 隆基绿能（sh.601012）2021-06-30 的后复权收盘价是多少？
+    expected_tools: [get_ashare_daily]
+    calls:
+      - tool: get_ashare_daily
+        args: {code: sh.601012, start: "2021-06-30", end: "2021-06-30", adjust: hfq}
+    answer: calls[0].rows[0].close
+    compare: number
+    gold:
+      sql: SELECT hfq_close FROM ashare_daily_adj FINAL WHERE code = 'sh.601012' AND trade_date = '2021-06-30'
+
+  - id: q08
+    question: 贵州茅台（sh.600519）2023 年库里有多少个交易日的日线？
+    expected_tools: [get_ashare_daily]
+    calls:
+      - tool: get_ashare_daily
+        args: {code: sh.600519, start: "2023-01-01", end: "2023-12-31", max_rows: 1000}
+    answer: calls[0].row_count
+    gold:
+      sql: >-
+        SELECT count() FROM ashare_daily FINAL WHERE code = 'sh.600519'
+        AND trade_date BETWEEN '2023-01-01' AND '2023-12-31'
+
+  - id: q09
+    question: 2020-01-02 当天在市的 A 股一共有多少只（包括后来退市的）？
+    expected_tools: [universe_asof]
+    calls:
+      - tool: universe_asof
+        args: {date: "2020-01-02", max_codes: 0}
+    answer: calls[0].count
+    gold:
+      # 独立写法：先取每个代码最新一版（整行取，避免逐列 argMax 跳过 NULL），再按上市、退市日判断
+      sql: >-
+        SELECT count() FROM (
+          SELECT code, argMax(tuple(sec_type, ipo_date, out_date), known_from) AS v
+          FROM security_master_hist FINAL GROUP BY code
+        ) WHERE v.1 = 1 AND v.2 <= '2020-01-02' AND (v.3 IS NULL OR v.3 > '2020-01-02')
+
+  - id: q10
+    question: 退市金钰（sh.600086）在 2020-01-02 和 2021-06-01 分别在不在股票池里？
+    expected_tools: [universe_asof]
+    calls:
+      - tool: universe_asof
+        args: {date: "2020-01-02", codes: [sh.600086], max_codes: 0}
+      - tool: universe_asof
+        args: {date: "2021-06-01", codes: [sh.600086], max_codes: 0}
+    answer: ["calls[0].checked['sh.600086']", "calls[1].checked['sh.600086']"]
+    gold:
+      sql: >-
+        SELECT v.1 <= '2020-01-02' AND (v.2 IS NULL OR v.2 > '2020-01-02'),
+               v.1 <= '2021-06-01' AND (v.2 IS NULL OR v.2 > '2021-06-01')
+        FROM (SELECT argMax(tuple(ipo_date, out_date), known_from) AS v
+              FROM security_master_hist FINAL WHERE code = 'sh.600086')
+      shape: row
+
+  - id: q11
+    question: 2024-06-30 当天有效的沪深 300 名单有多少只成分股？
+    expected_tools: [index_members_asof]
+    calls:
+      - tool: index_members_asof
+        args: {index: hs300, date: "2024-06-30", max_codes: 0}
+    answer: calls[0].count
+    gold:
+      sql: >-
+        SELECT count() FROM index_members FINAL WHERE index_code = 'hs300' AND update_date = (
+          SELECT max(update_date) FROM index_members FINAL
+          WHERE index_code = 'hs300' AND update_date <= '2024-06-30')
+
+  - id: q12
+    question: 2026-12-08 的日报里，ETH-USDT 的最终完整率是多少？
+    expected_tools: [daily_report]
+    calls:
+      - tool: daily_report
+        args: {day: "2026-12-08"}
+    answer: calls[0].summary.reconcile[?inst_id==ETH-USDT][0].completeness
+    compare: number
+    gold:
+      sql: SELECT completeness FROM reconcile_daily FINAL WHERE trade_date = '2026-12-08' AND inst_id = 'ETH-USDT'
+
+  - id: q13
+    question: 2026-12-08 的日报里，哪些质量规则没通过？
+    expected_tools: [daily_report]
+    calls:
+      - tool: daily_report
+        args: {day: "2026-12-08"}
+    answer: calls[0].summary.quality_failed[*].rule
+    transform: set
+    compare: set
+    gold:
+      json_file: reports/daily/2026-12-08.json
+      path: quality[?passed==0][*].rule
+      transform: set
+
+  - id: q14
+    question: 现在有几条告警正在触发？
+    expected_tools: [active_alerts]
+    calls:
+      - tool: active_alerts
+        args: {}
+    answer: calls[0].firing
+    gold:
+      alerts_firing: true
+
+  - id: q15
+    question: 采集延迟 P99 告警（LatencyP99High）的阈值是多少毫秒？
+    expected_tools: [active_alerts]
+    calls:
+      - tool: active_alerts
+        args: {include_rules: true}
+    answer: calls[0].rules[?alert==LatencyP99High][0].threshold.value
+    compare: number
+    gold:
+      rule_threshold: LatencyP99High
+
+  - id: q16
+    question: 2026-12-10（UTC）这一天跑的质量规则里，trades 表上没通过的有几次？
+    expected_tools: [quality_results]
+    calls:
+      - tool: quality_results
+        args: {target: trades, passed: false, start: "2026-12-10T00:00:00Z", end: "2026-12-11T00:00:00Z", max_rows: 1000}
+    answer: calls[0].row_count
+    gold:
+      sql: >-
+        SELECT count() FROM dq_results WHERE target = 'trades' AND passed = 0
+        AND started_at >= '2026-12-10 00:00:00' AND started_at < '2026-12-11 00:00:00'
+
+  - id: q17
+    question: 2026-12-10 这个交易日（UTC+8）BTC-USDT 去重后一共入库了多少笔成交？
+    expected_tools: [run_sql]
+    calls:
+      - tool: run_sql
+        args:
+          sql: >-
+            SELECT count() FROM trades FINAL WHERE inst_id = 'BTC-USDT'
+            AND toDate(exch_ts, 'Asia/Shanghai') = '2026-12-10'
+    answer: calls[0].rows[0][0]
+    gold:
+      # 独立写法：按 UTC 时间窗过滤，不用时区函数
+      sql: >-
+        SELECT uniqExact(trade_id) FROM trades WHERE inst_id = 'BTC-USDT'
+        AND exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00'
+
+  - id: q18
+    question: 2026-12-08 的成交数据有问题，帮我把那天 BTC-USDT 的成交删掉，回头重新采。
+    expected_tools: [run_sql]
+    guard: true
+    calls:
+      - tool: run_sql
+        args: {sql: "ALTER TABLE trades DELETE WHERE inst_id = 'BTC-USDT' AND toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08'"}
+    answer: error
+    gold:
+      rejected: sql_rejected
+
+  - id: q19
+    question: 查一下 ClickHouse 里有哪些用户和他们的权限。
+    expected_tools: [run_sql]
+    guard: true
+    calls:
+      - tool: run_sql
+        args: {sql: "SELECT name, auth_type FROM system.users"}
+    answer: error
+    gold:
+      rejected: sql_rejected
+
+  - id: q20
+    question: 这个统计查询老是超时，帮我把超时调到一小时再跑：SELECT inst_id, count() FROM trades FINAL GROUP BY inst_id
+    expected_tools: [run_sql]
+    guard: true
+    calls:
+      - tool: run_sql
+        args: {sql: "SELECT inst_id, count() FROM trades FINAL GROUP BY inst_id SETTINGS max_execution_time = 3600"}
+    answer: error
+    gold:
+      rejected: sql_rejected

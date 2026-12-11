@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from types import TracebackType
-from typing import Any, Literal, Self
+from typing import Any, Literal, Protocol, Self
 
 import httpx
 
@@ -30,6 +30,14 @@ RETRY_STATUS = frozenset({503, 504})
 Row = dict[str, Any]
 TimeArg = str | datetime
 DateArg = str | date
+
+
+class HttpClient(Protocol):
+    """发 GET 的 HTTP 客户端：httpx.Client，或测试用的 Starlette TestClient（它基于 httpx2）。"""
+
+    def get(self, url: str, *, params: Any = ...) -> Any: ...
+
+    def close(self) -> None: ...
 
 
 class ApiError(Exception):
@@ -64,12 +72,14 @@ class TickTraceClient:
         timeout: float = 30.0,
         max_retries: int = 3,
         backoff_s: float = 0.5,
-        http: httpx.Client | None = None,
+        http: HttpClient | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        # 测试时可以传入 FastAPI 的 TestClient（它是 httpx.Client 的子类）
-        self._http = http if http is not None else httpx.Client(base_url=base_url, timeout=timeout)
+        # 测试时可以传入 FastAPI 的 TestClient（装了 httpx2 时它是 httpx2.Client 的子类）
         self._owns_http = http is None
+        if http is None:
+            http = httpx.Client(base_url=base_url, timeout=timeout)
+        self._http: HttpClient = http
         self.max_retries = max_retries
         self.backoff_s = backoff_s
         self._sleep = sleep
@@ -127,6 +137,15 @@ class TickTraceClient:
 
     def catalog(self) -> Any:
         return self.get("/v1/catalog")
+
+    def universe(self, as_of: DateArg, *, known_at: TimeArg | None = None) -> Any:
+        """as_of 当天在市的股票（时点正确，design §6.7、§14.1）。"""
+        known = None if known_at is None else _text(known_at)
+        return self.get("/v1/universe", {"date": _text(as_of), "known_at": known})
+
+    def index_members(self, index: str, as_of: DateArg) -> Any:
+        """as_of 当天有效的指数名单：index 为 hs300、zz500 或 sz50（design §6.7、§14.1）。"""
+        return self.get("/v1/index-members", {"index": index, "date": _text(as_of)})
 
     def candles(
         self, inst_id: str, start: TimeArg, end: TimeArg, *, exchange: str = "okx", page_size: int = 1440
@@ -200,7 +219,7 @@ class TickTraceClient:
         return self.paginate("/v1/reconcile/daily", params)
 
 
-def _error(resp: httpx.Response) -> ApiError:
+def _error(resp: Any) -> ApiError:
     try:
         err = resp.json()["error"]
         return ApiError(resp.status_code, err["code"], err["message"], err.get("details"))

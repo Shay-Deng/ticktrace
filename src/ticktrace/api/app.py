@@ -281,4 +281,27 @@ def create_app(db: Database | None = None, cfg: ApiConfig | None = None) -> Fast
         spec = queries.RECONCILE
         return cached(request, lambda: queries.run_list(database, spec, conds, params, limit, cursor))
 
+    @app.get("/v1/universe", response_model=models.Universe, responses=ERROR_RESPONSES, tags=["A 股"])
+    def universe(
+        request: Request,
+        date: Annotated[date, Query(description="交易日 D：上市日 ≤ D 且未在 D 当天或之前退市")],
+        known_at: Annotated[
+            datetime | None, Query(description="只用这个时刻之前已经知道的主表信息（双时态），默认现在")
+        ] = None,
+    ) -> Response:
+        """时点正确的在市股票（design §6.7、§14.1），代码升序，不分页。"""
+        at = None if known_at is None else utc(known_at)
+        return cached(request, lambda: queries.universe(database, date, at))
+
+    @app.get(
+        "/v1/index-members", response_model=models.IndexMembers, responses=ERROR_RESPONSES, tags=["A 股"]
+    )
+    def index_members(
+        request: Request,
+        index: Annotated[Literal["hs300", "zz500", "sz50"], Query(description="指数")],
+        date: Annotated[date, Query(description="取名单日期 ≤ 该日的最新一版")],
+    ) -> Response:
+        """时点正确的指数成分（design §6.7、§14.1），代码升序，不分页。"""
+        return cached(request, lambda: queries.index_members(database, index, date))
+
     return app

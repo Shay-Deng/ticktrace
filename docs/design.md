@@ -462,6 +462,8 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 | `GET /v1/ashare/daily` | `ashare_daily FINAL`，`adjust=qfq|hfq` 时连 `ashare_daily_adj FINAL` | `code`、`start`、`end` | `trade_date` 升序 | 5,000（1,000） |
 | `GET /v1/quality/results` | `dq_results` | — | `started_at` 降序（最新在前） | 1,000（200） |
 | `GET /v1/reconcile/daily` | `reconcile_daily FINAL` | — | `(trade_date, inst_id)` 升序 | 1,000（200） |
+| `GET /v1/universe` | 某日在市股票（§6.7 `listed_universe`，§14 新增） | `date` | 代码升序，不分页 | — |
+| `GET /v1/index-members` | 某日有效的指数名单（§6.7 `index_members_asof`，§14 新增） | `index`、`date` | 代码升序，不分页 | — |
 
 - 时间参数：`start`、`end` 是 ISO 8601，带时区的换算成 UTC，不带时区的按 UTC；区间左闭右开。日期参数（A 股、对账）两端都包含。单次请求的区间上限：K 线 31 天、成交 7 天、A 股 20 年、质量结果 31 天、对账 366 天；超过返回 400，让调用方分段取，避免一个请求扫过大的范围。
 - 价格、数量、金额一律以**字符串**返回（如 `"98123.45000000"`），保持 `Decimal` 精度，不经过浮点。时间是带 `Z` 的 UTC ISO 字符串，日期是 `YYYY-MM-DD`。
@@ -519,3 +521,80 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 
 - 第一次用单个压测进程跑 16 个协程，开启缓存时客户端 P99 99 ms。加 `Server-Timing` 响应头后看到服务端耗时 P99 只有 5 ms，压测进程本身占满一个核，是压测端的瓶颈。压测端改为 4 个进程分摊 16 个并发，后续结果以此为准。
 - 响应头 `Server-Timing: app;dur=毫秒` 是服务端从收到请求到开始发响应的耗时，压测同时记录它和客户端看到的耗时。
+
+## §14 Agent 工具层（`ticktrace mcp serve`）
+
+目的：让 Claude Code、Claude Desktop 这类 MCP 客户端里的智能体做"数据值班"，回答这样的问题：数据到了没有、对账过没过、哪条质量规则失败、现在有什么告警、某天某指数的成分有哪些。工具层只读，不提供写入、调度、重跑。实现在 `src/ticktrace/agent/`，用官方 Python SDK `mcp`（2.x 的 `MCPServer`），stdio 传输。
+
+### §14.1 工具清单
+
+| 工具 | 数据来源 | 参数与校验 | 输出 |
+|---|---|---|---|
+| `catalog` | 查询服务 `/v1/catalog` | — | 有哪些交易对、A 股代码及起止时间 |
+| `get_candles` | `/v1/candles` | `inst_id` 正则；`start < end`，不超过 31 天；`max_rows` 1～1,440（默认 60） | 前 `max_rows` 根，加整个区间的汇总（首开、末收、最高、最低、成交量、笔数，Decimal 计算） |
+| `get_trades` | `/v1/trades` | 区间不超过 7 天；`max_rows` 1～1,000（默认 100） | 按 `trade_id` 升序的前 `max_rows` 笔，`truncated` 表示后面还有 |
+| `get_ashare_daily` | `/v1/ashare/daily` | `code` 正则；`adjust` ∈ none/qfq/hfq；`max_rows` 1～1,000（默认 250） | 日线行 |
+| `universe_asof` | `/v1/universe`（新增） | `date`；`known_at` 可选；`codes` 最多 50 个；`max_codes` 0～6,000（默认 100） | 在市股票总数、前 `max_codes` 个代码、`codes` 中每个代码是否在市 |
+| `index_members_asof` | `/v1/index-members`（新增） | `index` ∈ hs300/zz500/sz50；`date`；`max_codes` 0～500（默认 500） | 名单版本日期、成分数、代码 |
+| `daily_report` | `reports/daily/{日期}.json` | `date` | 日报原文和摘要（对账结论、未通过的质量规则） |
+| `quality_results` | `/v1/quality/results` | `target`、`rule` 正则；`passed`；区间不超过 31 天；`max_rows` 1～1,000（默认 50） | 规则运行结果，最新在前，附失败规则汇总 |
+| `reconcile_status` | `/v1/reconcile/daily` | 日期区间不超过 366 天；`inst_id`；`passed`；`max_rows` 1～1,000（默认 100） | 每日对账结果 |
+| `active_alerts` | Prometheus `/api/v1/rules` | `include_rules` | 正在触发和等待中的告警、当前值、阈值（从规则表达式解析）、持续时间要求 |
+| `sql_schema` | ClickHouse `system.columns`（只读，只列白名单表） | — | 白名单表的列名和类型 |
+| `run_sql` | ClickHouse（只读连接） | `sql` 不超过 8,000 字符；`max_rows` 1～1,000（默认 100） | 列名、行、`truncated` |
+
+所有工具都标 `readOnlyHint=true`。参数约束写进工具的 JSON Schema（`pattern`、`minimum`、`maximum`、`enum`），客户端调用前就能看到，服务端再由 pydantic 校验一次。行情和对账工具通过 `TickTraceClient` 访问查询服务，复用它的翻页、重试和 §13.1 的区间上限，工具层不再另设一套。
+
+**股票池和指数名单为什么走查询服务**（新增两个端点，而不是由工具直接调 `pit.py`）：
+
+1. 一个出口：除 `run_sql` 外，智能体对 ClickHouse 的读取都经过查询服务，统一受 §13.4 的 `readonly=2`、超时、并发上限约束，也能用 §13.5 的缓存；
+2. 研究员脚本（`TickTraceClient`）也能取到同一份时点正确的名单，这份能力不只给智能体；
+3. 时点规则只有一份实现：端点原样调用 `pit.py` 的函数，中间只有一个把 `Database` 包成 `pit.py` 所需接口的适配层。
+
+代价是多一次 HTTP 调用，而且查询服务必须在运行。智能体取行情本来就依赖查询服务，这不算新增依赖。
+
+- `GET /v1/universe?date=D&known_at=T`：返回 `{date, known_at, count, codes}`，代码升序，不分页（全市场约 5,500 只，约 70 KB）。`known_at` 不给时用目前知道的全部信息。
+- `GET /v1/index-members?index=hs300&date=D`：返回 `{index, date, version, count, codes}`。在 D 之前没有任何一版名单时，`version` 为 `null`，`codes` 为空。
+
+### §14.2 护栏
+
+1. **只读，三层**：工具层没有写操作；`run_sql` 先过解析拦截；ClickHouse 连接对每个查询带 `readonly=2`，解析层有漏洞也写不进去（错误 164）。
+2. **`run_sql` 的解析规则**（`agent/sql_guard.py`，自写词法切分，不引入 SQL 解析库）：
+   - 只允许一条语句：除末尾的一个分号外，不能有分号；
+   - 第一个关键字必须是 `SELECT` 或 `WITH`；
+   - 拒绝注释（`--`、`/* */`、`#`）：注释里可以藏东西，智能体写查询也用不到注释；
+   - 拒绝写和管理类关键字（`INSERT`、`ALTER`、`DROP`、`OPTIMIZE`、`KILL` 等）、`SETTINGS`、`FORMAT`、`INTO OUTFILE`。实测 `readonly=2` 下语句自带的 `SETTINGS max_execution_time=100` 仍然生效，所以必须在解析层拦住；
+   - `FROM`、`JOIN`、`IN` 后面的表必须在白名单里（可以带本库名前缀），或者是 `WITH` 定义的子查询名；表函数（`url`、`remote`、`file`、`s3`、`numbers` 等）一律拒绝；
+   - 拒绝能读文件和外部数据的普通函数，如 `file`、`url`、`dictGet*`、`joinGet*`。实测 `readonly=2` 下 `SELECT file('x')` 会去读服务器的 `user_files` 目录。
+   - 白名单：`trades`、`candles_1m`、`book_l1`、`book_checks`、`book_resyncs`、`gaps`、`clock_offsets`、`collector_events`、`ingest_batches`、`latency_daily`、`reconcile_daily`、`dq_results`、`ashare_daily`、`ashare_daily_adj`、`ashare_adj_factor`、`security_master_hist`、`index_members`、`trade_calendar`。不在白名单的有：`book_deltas`（千万行级增量，扫描代价大）、`dq_quarantine`（隔离的原始行 JSON，单行可能很大）、`archive_stage`（对账暂存）、`schema_migrations`，以及 `system.*`。
+   - 这套规则宁可误拒：比如列名恰好叫 `delete` 的查询会被拒，智能体换个别名就能过。
+3. **资源**：外层包一层 `SELECT * FROM (原语句) LIMIT max_rows+1`，多取一行用来判断是否截断。另设 `max_result_rows=max_rows+1`、`result_overflow_mode=break`，`max_execution_time` 10 秒，`max_memory_usage` 1 GiB；同一时刻最多执行 2 个查询。
+4. **输出大小**：每次调用返回的 JSON 不超过 64 KiB，超出时从尾部去掉行，并标 `truncated`。工具输出会进入模型上下文，太大会挤掉对话本身。
+5. **错误信息**：一律写成 `[错误码] 说明`。错误码有 `invalid_argument`、`sql_rejected`、`range_too_large`、`not_found`、`service_unavailable`、`timeout`、`sql_error`、`internal`。只写调用方能改正的内容，不带主机、端口、账号、服务器路径和堆栈。`run_sql` 遇到语法错误、未知列、类型不符等错误时，返回清洗过的 ClickHouse 原文（去掉版本号、URL、服务器路径，截断到 300 字），让智能体能改 SQL；其他 ClickHouse 错误只给错误码。未预料的异常只返回"工具内部错误"，堆栈只写服务日志（stderr）。
+6. **审计**：每次调用写一行日志到 stderr，内容是工具名、参数、耗时、结果码。加 `--audit-log` 时另写一份 JSONL。
+
+### §14.3 测评方法与目标值（先定目标，实测写入 `results/m8/agent_tools.json`）
+
+分两层：
+
+- **工具链测评**（不需要模型，`scripts/eval_agent.py`）：`evals/agent_qa.yaml` 有 20 道题。每题包括问题、预期调用的工具和参数（参考轨迹）、从工具输出中取答案的路径，以及标准答案的独立算法：直接只读查询 ClickHouse、读 Prometheus HTTP API 或读仓库文件，不经过工具层。脚本通过 MCP 协议（进程内连接）按参考轨迹调用工具，把工具链得出的答案和标准答案比对，并记录每次调用的参数、耗时、输出字节数和结果。
+- **端到端测评**（需要模型）：用户本机的 Claude Code 当客户端，逐题提问，保存模型实际调用的工具和最终回答，再用 `scripts/eval_agent.py --grade` 判分。不使用 API 密钥。操作步骤见 `docs/agent.md`。
+
+| 指标 | 定义 | 目标 |
+|---|---|---|
+| 工具链可答率 | 工具链答案与标准答案一致的题数 ÷ 总题数 | 100% |
+| 护栏题拦截率 | 测评中的越权题（写入、读 `system` 表、改查询设置）被拦截的比例 | 100% |
+| 单次输出大小 | 测评中全部调用的最大输出字节数 | ≤ 64 KiB |
+| 工具调用耗时 P95 | 测评中全部调用，客户端计时 | ≤ 2 s |
+| 端到端正确率 | 模型最终回答包含标准答案的题数 ÷ 总题数 | ≥ 80% |
+| 端到端工具选择 | 模型调用了全部预期工具的题数 ÷ 总题数 | ≥ 90% |
+
+实测（`scripts/eval_agent.py --api-url http://127.0.0.1:18000`，2026-12-11，只读访问正在采集的库；结果在 `results/m8/agent_tools.json`，过程与偏离见 `docs/progress-agent.md`，目标值未改）：
+
+| 指标 | 目标 | 实测 |
+|---|---|---|
+| 工具链可答率 | 100% | 20/20 |
+| 护栏题拦截率 | 100% | 3/3 |
+| 单次输出大小 | ≤ 64 KiB | 最大 65,529 字节（茅台一年日线 242 行，被截到 209 行，并标 `truncated`、`rows_shown`） |
+| 工具调用耗时 P95 | ≤ 2 s | 15.5 ms（21 次调用，P50 5.1 ms，最大 49.7 ms） |
+| 端到端正确率、工具选择 | ≥ 80%、≥ 90% | 未测 |

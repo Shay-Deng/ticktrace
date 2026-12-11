@@ -34,6 +34,7 @@ class StubClient:
 
         class R:
             result_rows = ((1,),)
+            column_names = ("x",)
 
         return R()
 

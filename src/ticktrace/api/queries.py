@@ -10,10 +10,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 from ticktrace.api.cursor import decode_cursor, encode_cursor
 from ticktrace.api.db import Database
+from ticktrace.ashare import pit
 
 Fmt = Callable[[Any], Any]
 
@@ -298,3 +300,39 @@ def catalog(db: Database) -> dict[str, Any]:
         for code, first, last, n in db.query(CATALOG_ASHARE, {})
     ]
     return {"crypto": [crypto[k] for k in sorted(crypto)], "ashare": ashare}
+
+
+class PitAdapter:
+    """把 Database 包成 pit.py 使用的 clickhouse_connect 接口（`query(sql, parameters=).result_rows`）。
+
+    股票池和指数名单的时点规则只在 pit.py 实现一次（design §6.7、§14.1），查询服务原样复用。
+    """
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def query(self, sql: str, parameters: Mapping[str, Any]) -> SimpleNamespace:
+        return SimpleNamespace(result_rows=self.db.query(sql, parameters))
+
+
+def universe(db: Database, as_of: date, known_at: datetime | None) -> dict[str, Any]:
+    """as_of 当天在市的全部股票（design §6.7 `listed_universe`）。"""
+    codes = pit.listed_universe(PitAdapter(db), as_of, known_at)
+    return {
+        "date": day(as_of),
+        "known_at": None if known_at is None else ts_ms(known_at),
+        "count": len(codes),
+        "codes": codes,
+    }
+
+
+def index_members(db: Database, index: str, as_of: date) -> dict[str, Any]:
+    """as_of 当天有效的指数名单（design §6.7 `index_members_asof`）。"""
+    version, codes = pit.index_members_asof(PitAdapter(db), index, as_of)
+    return {
+        "index": index,
+        "date": day(as_of),
+        "version": None if version is None else day(version),
+        "count": len(codes),
+        "codes": codes,
+    }

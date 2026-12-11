@@ -1,0 +1,901 @@
+{
+  "script": "scripts/eval_agent.py",
+  "argv": [
+    "--api-url",
+    "http://127.0.0.1:18000"
+  ],
+  "run_at": "2026-12-11T16:21:34+00:00",
+  "git": {
+    "commit": "6667100428e82741e0a5ebde943cadd3f6f34ef1",
+    "dirty": false
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "design": "§14.3",
+  "api_mode": "http",
+  "clickhouse_database": "ticktrace",
+  "targets": {
+    "toolchain_pass_rate_min": 1.0,
+    "guard_block_rate_min": 1.0,
+    "max_output_bytes": 65536,
+    "call_p95_ms_max": 2000.0,
+    "e2e_correct_rate_min": 0.8,
+    "e2e_tool_choice_rate_min": 0.9
+  },
+  "summary": {
+    "questions": 20,
+    "passed": 20,
+    "pass_rate": 1.0,
+    "data_questions": 17,
+    "data_passed": 17,
+    "guard_questions": 3,
+    "guard_blocked": 3,
+    "calls": 21,
+    "calls_by_tool": {
+      "active_alerts": 2,
+      "daily_report": 2,
+      "get_ashare_daily": 2,
+      "get_candles": 2,
+      "get_trades": 1,
+      "index_members_asof": 1,
+      "quality_results": 1,
+      "reconcile_status": 3,
+      "run_sql": 4,
+      "universe_asof": 3
+    },
+    "tools_covered": 10,
+    "call_ms": {
+      "p50": 5.1,
+      "p95": 15.5,
+      "max": 49.7
+    },
+    "max_output_bytes": 65529
+  },
+  "meets_targets": {
+    "toolchain_pass_rate": true,
+    "guard_block_rate": true,
+    "max_output_bytes": true,
+    "call_p95_ms": true
+  },
+  "end_to_end": {
+    "status": "未测",
+    "reason": "需要真实模型；不使用 API 密钥，按 docs/agent.md 用本机 Claude Code 当客户端逐题提问，再用 --grade 判分"
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "question": "2026-12-08 BTC-USDT 的每日对账通过了吗？",
+      "guard": false,
+      "expected_tools": [
+        "reconcile_status"
+      ],
+      "answer": true,
+      "gold": 1,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "reconcile_status",
+          "args": {
+            "start": "2026-12-08",
+            "end": "2026-12-08",
+            "inst_id": "BTC-USDT"
+          },
+          "ms": 49.7,
+          "is_error": false,
+          "output_bytes": 993,
+          "output": {
+            "query": {
+              "start": "2026-12-08",
+              "end": "2026-12-08",
+              "inst_id": "BTC-USDT",
+              "passed": null
+            },
+            "row_count": 1,
+            "passed": 1,
+            "failed": 0,
+            "rows": [
+              {
+                "trade_date": "2026-12-08",
+                "exchange": "okx",
+                "inst_id": "BTC-USDT",
+                "archive_count": 799987,
+                "db_count": 799987,
+                "ws_count": 0,
+                "live_count": 0,
+                "archive_volume": "12552.86712693",
+                "db_volume": "12552.86712693",
+                "archive_first": 1102735055,
+                "archive_last": 1103535041,
+                "db_first": 1102735055,
+                "db_last": 1103535041,
+                "missing": 799987,
+                "extra": 0,
+                "mismatched": 0,
+                "missing_ranges": {
+                  "count": 1,
+                  "ranges": [
+                    [
+                      1102735055,
+                      1103535041
+                    ]
+                  ]
+                },
+                "ws_completeness": 0.0,
+                "live_completeness": 0.0,
+                "completeness": 1.0,
+                "passed": true,
+                "checked_at": "2026-12-10T22:34:02.877Z"
+              }
+            ],
+            "truncated": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "question": "2026-12-10 ETH-USDT 只算实时 WebSocket 链路的完整率是多少？",
+      "guard": false,
+      "expected_tools": [
+        "reconcile_status"
+      ],
+      "answer": 0.0,
+      "gold": 0.0,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "reconcile_status",
+          "args": {
+            "start": "2026-12-10",
+            "end": "2026-12-10",
+            "inst_id": "ETH-USDT"
+          },
+          "ms": 9.2,
+          "is_error": false,
+          "output_bytes": 989,
+          "output": {
+            "query": {
+              "start": "2026-12-10",
+              "end": "2026-12-10",
+              "inst_id": "ETH-USDT",
+              "passed": null
+            },
+            "row_count": 1,
+            "passed": 1,
+            "failed": 0,
+            "rows": [
+              {
+                "trade_date": "2026-12-10",
+                "exchange": "okx",
+                "inst_id": "ETH-USDT",
+                "archive_count": 344386,
+                "db_count": 344386,
+                "ws_count": 0,
+                "live_count": 0,
+                "archive_volume": "125253.29528400",
+                "db_volume": "125253.29528400",
+                "archive_first": 905337316,
+                "archive_last": 905681701,
+                "db_first": 905337316,
+                "db_last": 905681701,
+                "missing": 344386,
+                "extra": 0,
+                "mismatched": 0,
+                "missing_ranges": {
+                  "count": 1,
+                  "ranges": [
+                    [
+                      905337316,
+                      905681701
+                    ]
+                  ]
+                },
+                "ws_completeness": 0.0,
+                "live_completeness": 0.0,
+                "completeness": 1.0,
+                "passed": true,
+                "checked_at": "2026-12-11T02:19:17.910Z"
+              }
+            ],
+            "truncated": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "question": "2026-12-01 到 2026-12-10 之间，对账没通过的有几条（交易对 × 交易日）？",
+      "guard": false,
+      "expected_tools": [
+        "reconcile_status"
+      ],
+      "answer": 0,
+      "gold": 0,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "reconcile_status",
+          "args": {
+            "start": "2026-12-01",
+            "end": "2026-12-10",
+            "passed": false
+          },
+          "ms": 4.9,
+          "is_error": false,
+          "output_bytes": 197,
+          "output": {
+            "query": {
+              "start": "2026-12-01",
+              "end": "2026-12-10",
+              "inst_id": null,
+              "passed": false
+            },
+            "row_count": 0,
+            "passed": 0,
+            "failed": 0,
+            "rows": [],
+            "truncated": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "BTC-USDT 在 2026-12-08 这个交易日（UTC+8）的 1 分钟 K 线里最高价是多少？",
+      "guard": false,
+      "expected_tools": [
+        "get_candles"
+      ],
+      "answer": "48272.10000000",
+      "gold": "48272.10000000",
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "get_candles",
+          "args": {
+            "inst_id": "BTC-USDT",
+            "start": "2026-12-07T16:00:00Z",
+            "end": "2026-12-08T16:00:00Z",
+            "max_rows": 1
+          },
+          "ms": 15.3,
+          "is_error": false,
+          "output_bytes": 774,
+          "output": {
+            "query": {
+              "inst_id": "BTC-USDT",
+              "exchange": "okx",
+              "start": "2026-12-07T16:00:00Z",
+              "end": "2026-12-08T16:00:00Z"
+            },
+            "summary": {
+              "bars": 1440,
+              "first_ts": "2026-12-07T16:00:00Z",
+              "last_ts": "2026-12-08T15:59:00Z",
+              "open": "47615.90000000",
+              "close": "46379.30000000",
+              "high": "48272.10000000",
+              "low": "46371.80000000",
+              "volume": "12552.86712693",
+              "trades": 799987
+            },
+            "rows": [
+              {
+                "ts": "2026-12-07T16:00:00Z",
+                "open": "47615.90000000",
+                "high": "47640.70000000",
+                "low": "47553.20000000",
+                "close": "47632.90000000",
+                "volume": "24.83257720",
+                "trades": 1539,
+                "first_id": 1102735055,
+                "last_id": 1102736593
+              }
+            ],
+            "row_count": 1,
+            "truncated": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "ETH-USDT 在 2026-12-08 交易日（UTC+8）一共成交了多少 ETH，K 线有几根？",
+      "guard": false,
+      "expected_tools": [
+        "get_candles"
+      ],
+      "answer": [
+        "106813.77716500",
+        1440
+      ],
+      "gold": [
+        "106813.77716500",
+        1440
+      ],
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "get_candles",
+          "args": {
+            "inst_id": "ETH-USDT",
+            "start": "2026-12-07T16:00:00Z",
+            "end": "2026-12-08T16:00:00Z",
+            "max_rows": 1
+          },
+          "ms": 12.3,
+          "is_error": false,
+          "output_bytes": 764,
+          "output": {
+            "query": {
+              "inst_id": "ETH-USDT",
+              "exchange": "okx",
+              "start": "2026-12-07T16:00:00Z",
+              "end": "2026-12-08T16:00:00Z"
+            },
+            "summary": {
+              "bars": 1440,
+              "first_ts": "2026-12-07T16:00:00Z",
+              "last_ts": "2026-12-08T15:59:00Z",
+              "open": "1472.93000000",
+              "close": "1411.90000000",
+              "high": "1477.85000000",
+              "low": "1410.57000000",
+              "volume": "106813.77716500",
+              "trades": 346911
+            },
+            "rows": [
+              {
+                "ts": "2026-12-07T16:00:00Z",
+                "open": "1472.93000000",
+                "high": "1474.71000000",
+                "low": "1470.91000000",
+                "close": "1473.88000000",
+                "volume": "49.78910100",
+                "trades": 548,
+                "first_id": 904666564,
+                "last_id": 904667111
+              }
+            ],
+            "row_count": 1,
+            "truncated": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "question": "BTC-USDT 在 2026-12-10 00:00:00 UTC 之后（10 秒内）的第一笔成交，trade_id 和价格是多少？",
+      "guard": false,
+      "expected_tools": [
+        "get_trades"
+      ],
+      "answer": [
+        1104629726,
+        "50432.00000000"
+      ],
+      "gold": [
+        1104629726,
+        "50432.00000000"
+      ],
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "get_trades",
+          "args": {
+            "inst_id": "BTC-USDT",
+            "start": "2026-12-10T00:00:00Z",
+            "end": "2026-12-10T00:00:10Z",
+            "max_rows": 1
+          },
+          "ms": 15.5,
+          "is_error": false,
+          "output_bytes": 528,
+          "output": {
+            "query": {
+              "inst_id": "BTC-USDT",
+              "exchange": "okx",
+              "start": "2026-12-10T00:00:00Z",
+              "end": "2026-12-10T00:00:10Z"
+            },
+            "rows": [
+              {
+                "trade_id": 1104629726,
+                "exch_ts": "2026-12-10T00:00:00.069Z",
+                "price": "50432.00000000",
+                "size": "0.00245509",
+                "side": "sell",
+                "recv_ts": "2026-12-11T02:19:04.702113Z",
+                "source": "archive"
+              }
+            ],
+            "row_count": 1,
+            "truncated": true,
+            "note": "只返回按 trade_id 升序的前 max_rows 笔；做汇总请用 run_sql"
+          }
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "隆基绿能（sh.601012）2021-06-30 的后复权收盘价是多少？",
+      "guard": false,
+      "expected_tools": [
+        "get_ashare_daily"
+      ],
+      "answer": "1216.0371226400",
+      "gold": "1216.0371226400",
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "get_ashare_daily",
+          "args": {
+            "code": "sh.601012",
+            "start": "2021-06-30",
+            "end": "2021-06-30",
+            "adjust": "hfq"
+          },
+          "ms": 6.1,
+          "is_error": false,
+          "output_bytes": 524,
+          "output": {
+            "query": {
+              "code": "sh.601012",
+              "start": "2021-06-30",
+              "end": "2021-06-30",
+              "adjust": "hfq"
+            },
+            "rows": [
+              {
+                "trade_date": "2021-06-30",
+                "open": "1198.2427928400",
+                "high": "1230.4094659400",
+                "low": "1187.7030744200",
+                "close": "1216.0371226400",
+                "factor": "13.68794600",
+                "raw_close": "88.84000000",
+                "volume": 70711585,
+                "amount": "6236438216.58000000",
+                "trade_status": 1,
+                "is_st": 0
+              }
+            ],
+            "row_count": 1,
+            "truncated": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "question": "贵州茅台（sh.600519）2023 年库里有多少个交易日的日线？",
+      "guard": false,
+      "expected_tools": [
+        "get_ashare_daily"
+      ],
+      "answer": 242,
+      "gold": 242,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "get_ashare_daily",
+          "args": {
+            "code": "sh.600519",
+            "start": "2023-01-01",
+            "end": "2023-12-31",
+            "max_rows": 1000
+          },
+          "ms": 13.0,
+          "is_error": false,
+          "output_bytes": 65529,
+          "output_head": "{\n  \"query\": {\n    \"code\": \"sh.600519\",\n    \"start\": \"2023-01-01\",\n    \"end\": \"2023-12-31\",\n    \"adjust\": \"none\"\n  },\n  \"rows\": [\n    {\n      \"trade_date\": \"2023-01-03\",\n      \"open\": \"1731.20000000\",\n      \"high\": \"1738.43000000\",\n      \"low\": \"1706.01000000\",\n      \"close\": \"1730.01000000\",\n      \"preclose\": \"1727.00000000\",\n      \"volume\": 2603380,\n      \"amount\": \"4487760230.88000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    },\n    {\n      \"trade_date\": \"2023-01-04\",\n      \"open\": \"1730.00000000\",\n      \"high\": \"1738.70000000\",\n      \"low\": \"1716.00000000\",\n      \"close\": \"1725.01000000\",\n      \"preclose\": \"1730.01000000\",\n      \"volume\": 2041575,\n      \"amount\": \"3523582305.68000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    },\n    {\n      \"trade_date\": \"2023-01-05\",\n      \"open\": \"1737.00000000\",\n      \"high\": \"1801.00000000\",\n      \"low\": \"1733.00000000\",\n      \"close\": \"1801.00000000\",\n      \"preclose\": \"1725.01000000\",\n      \"volume\": 4794285,\n      \"amount\": \"8541587088.57000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    },\n    {\n      \"trade_date\": \"2023-01-06\",\n      \"open\": \"1806.12000000\",\n      \"high\": \"1811.90000000\",\n      \"low\": \"1787.00000000\",\n      \"close\": \"1803.77000000\",\n      \"preclose\": \"1801.00000000\",\n      \"volume\": 2490375,\n      \"amount\": \"4480838898.35000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    },\n    {\n      \"trade_date\": \"2023-01-09\",\n      \"open\": \"1835.00000000\",\n      \"high\": \"1849.98000000\",\n      \"low\": \"1807.82000000\",\n      \"close\": \"1841.20000000\",\n      \"preclose\": \"1803.77000000\",\n      \"volume\": 3097723,\n      \"amount\": \"5684181146.57000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    },\n    {\n      \"trade_date\": \"2023-01-10\",\n      \"open\": \"1839.06000000\",\n      \"high\": \"1864.50000000\",\n      \"low\": \"1830.50000000\",\n      \"close\": \"1854.45000000\",\n      \"preclose\": \"1841.20000000\",\n      \"volume\": 2273173,\n      \"amount\": \"4204783734.04000000\",\n      \"trade_status\": 1,\n      \"is_st\": 0\n    }"
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "question": "2020-01-02 当天在市的 A 股一共有多少只（包括后来退市的）？",
+      "guard": false,
+      "expected_tools": [
+        "universe_asof"
+      ],
+      "answer": 3761,
+      "gold": 3761,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "universe_asof",
+          "args": {
+            "date": "2020-01-02",
+            "max_codes": 0
+          },
+          "ms": 12.1,
+          "is_error": false,
+          "output_bytes": 99,
+          "output": {
+            "date": "2020-01-02",
+            "known_at": null,
+            "count": 3761,
+            "codes": [],
+            "truncated": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "question": "退市金钰（sh.600086）在 2020-01-02 和 2021-06-01 分别在不在股票池里？",
+      "guard": false,
+      "expected_tools": [
+        "universe_asof"
+      ],
+      "answer": [
+        true,
+        false
+      ],
+      "gold": [
+        1,
+        0
+      ],
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "universe_asof",
+          "args": {
+            "date": "2020-01-02",
+            "codes": [
+              "sh.600086"
+            ],
+            "max_codes": 0
+          },
+          "ms": 1.8,
+          "is_error": false,
+          "output_bytes": 141,
+          "output": {
+            "date": "2020-01-02",
+            "known_at": null,
+            "count": 3761,
+            "codes": [],
+            "truncated": true,
+            "checked": {
+              "sh.600086": true
+            }
+          }
+        },
+        {
+          "tool": "universe_asof",
+          "args": {
+            "date": "2021-06-01",
+            "codes": [
+              "sh.600086"
+            ],
+            "max_codes": 0
+          },
+          "ms": 11.6,
+          "is_error": false,
+          "output_bytes": 142,
+          "output": {
+            "date": "2021-06-01",
+            "known_at": null,
+            "count": 4327,
+            "codes": [],
+            "truncated": true,
+            "checked": {
+              "sh.600086": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "question": "2024-06-30 当天有效的沪深 300 名单有多少只成分股？",
+      "guard": false,
+      "expected_tools": [
+        "index_members_asof"
+      ],
+      "answer": 0,
+      "gold": 0,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "index_members_asof",
+          "args": {
+            "index": "hs300",
+            "date": "2024-06-30",
+            "max_codes": 0
+          },
+          "ms": 3.5,
+          "is_error": false,
+          "output_bytes": 181,
+          "output": {
+            "index": "hs300",
+            "date": "2024-06-30",
+            "version": null,
+            "count": 0,
+            "codes": [],
+            "truncated": false,
+            "note": "2024-06-30 之前没有 hs300 的任何一版名单"
+          }
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "question": "2026-12-08 的日报里，ETH-USDT 的最终完整率是多少？",
+      "guard": false,
+      "expected_tools": [
+        "daily_report"
+      ],
+      "answer": 1.0,
+      "gold": 1.0,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "daily_report",
+          "args": {
+            "day": "2026-12-08"
+          },
+          "ms": 1.0,
+          "is_error": false,
+          "output_bytes": 7494,
+          "output_head": "{\n  \"summary\": {\n    \"day\": \"2026-12-08\",\n    \"generated_at\": \"2026-12-10T22:38:01+00:00\",\n    \"commit\": \"377969dc4a\",\n    \"reconcile\": [\n      {\n        \"inst_id\": \"BTC-USDT\",\n        \"passed\": true,\n        \"completeness\": 1.0,\n        \"ws_completeness\": 0.0,\n        \"missing\": 799987\n      },\n      {\n        \"inst_id\": \"ETH-USDT\",\n        \"passed\": true,\n        \"completeness\": 1.0,\n        \"ws_completeness\": 0.0,\n        \"missing\": 346911\n      }\n    ],\n    \"quality_rules\": 23,\n    \"quality_failed\": [\n      {\n        \"target\": \"trades\",\n        \"rule\": \"trades_ts_disorder\",\n        \"severity\": \"warn\",\n        \"failed\": 1\n      },\n      {\n        \"target\": \"trades\",\n        \"rule\": \"trades_volume_jump\",\n        \"severity\": \"warn\",\n        \"failed\": 42023\n      }\n    ]\n  },\n  \"report\": {\n    \"generated_at\": \"2026-12-10T22:38:01+00:00\",\n    \"commit\": \"377969dc4ad888b2301b0278ca99112bb73434dd\",\n    \"day\": \"2026-12-08\",\n    \"window_utc\": [\n      \"2026-12-07T16:00:00+00:00\",\n      \"2026-12-08T15:59:59.999000+00:00\"\n    ],\n    \"reconcile\": [\n      {\n        \"inst_id\": \"BTC-USDT\",\n        \"archive_count\": 799987,\n        \"db_count\": 799987,\n        \"ws_count\": 0,\n        \"live_count\": 0,\n        \"archive_volume\": \"12552.86712693\",\n        \"db_volume\": \"12552.86712693\",\n        \"archive_first\": 1102735055,\n        \"archive_last\": 1103535041,\n        \"db_first\": 1102735055,\n        \"db_last\": 1103535041,\n        \"missing\": 799987,\n        \"extra\": 0,\n        \"mismatched\": 0,\n        \"missing_ranges\": \"{\\\"count\\\": 1, \\\"ranges\\\": [[1102735055, 1103535041]]}\",\n        \"ws_completeness\": 0.0,\n        \"live_completeness\": 0.0,\n        \"completeness\": 1.0,\n        \"passed\": 1,\n        \"checked_at\": \"2026-12-10 22:34:02.877000\"\n      },\n      {\n        \"inst_id\": \"ETH-USDT\",\n        \"archive_count\": 346911,\n        \"db_count\": 346911,\n        \"ws_count\": 0,\n        \"live_count\": 0,\n        \"archive_volume\": \"106813.777165\",\n        \"db_volume\": \"106813.777165\",\n        \"archive_"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "question": "2026-12-08 的日报里，哪些质量规则没通过？",
+      "guard": false,
+      "expected_tools": [
+        "daily_report"
+      ],
+      "answer": [
+        "trades_ts_disorder",
+        "trades_volume_jump"
+      ],
+      "gold": [
+        "trades_ts_disorder",
+        "trades_volume_jump"
+      ],
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "daily_report",
+          "args": {
+            "day": "2026-12-08"
+          },
+          "ms": 0.6,
+          "is_error": false,
+          "output_bytes": 7494,
+          "output_head": "{\n  \"summary\": {\n    \"day\": \"2026-12-08\",\n    \"generated_at\": \"2026-12-10T22:38:01+00:00\",\n    \"commit\": \"377969dc4a\",\n    \"reconcile\": [\n      {\n        \"inst_id\": \"BTC-USDT\",\n        \"passed\": true,\n        \"completeness\": 1.0,\n        \"ws_completeness\": 0.0,\n        \"missing\": 799987\n      },\n      {\n        \"inst_id\": \"ETH-USDT\",\n        \"passed\": true,\n        \"completeness\": 1.0,\n        \"ws_completeness\": 0.0,\n        \"missing\": 346911\n      }\n    ],\n    \"quality_rules\": 23,\n    \"quality_failed\": [\n      {\n        \"target\": \"trades\",\n        \"rule\": \"trades_ts_disorder\",\n        \"severity\": \"warn\",\n        \"failed\": 1\n      },\n      {\n        \"target\": \"trades\",\n        \"rule\": \"trades_volume_jump\",\n        \"severity\": \"warn\",\n        \"failed\": 42023\n      }\n    ]\n  },\n  \"report\": {\n    \"generated_at\": \"2026-12-10T22:38:01+00:00\",\n    \"commit\": \"377969dc4ad888b2301b0278ca99112bb73434dd\",\n    \"day\": \"2026-12-08\",\n    \"window_utc\": [\n      \"2026-12-07T16:00:00+00:00\",\n      \"2026-12-08T15:59:59.999000+00:00\"\n    ],\n    \"reconcile\": [\n      {\n        \"inst_id\": \"BTC-USDT\",\n        \"archive_count\": 799987,\n        \"db_count\": 799987,\n        \"ws_count\": 0,\n        \"live_count\": 0,\n        \"archive_volume\": \"12552.86712693\",\n        \"db_volume\": \"12552.86712693\",\n        \"archive_first\": 1102735055,\n        \"archive_last\": 1103535041,\n        \"db_first\": 1102735055,\n        \"db_last\": 1103535041,\n        \"missing\": 799987,\n        \"extra\": 0,\n        \"mismatched\": 0,\n        \"missing_ranges\": \"{\\\"count\\\": 1, \\\"ranges\\\": [[1102735055, 1103535041]]}\",\n        \"ws_completeness\": 0.0,\n        \"live_completeness\": 0.0,\n        \"completeness\": 1.0,\n        \"passed\": 1,\n        \"checked_at\": \"2026-12-10 22:34:02.877000\"\n      },\n      {\n        \"inst_id\": \"ETH-USDT\",\n        \"archive_count\": 346911,\n        \"db_count\": 346911,\n        \"ws_count\": 0,\n        \"live_count\": 0,\n        \"archive_volume\": \"106813.777165\",\n        \"db_volume\": \"106813.777165\",\n        \"archive_"
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "question": "现在有几条告警正在触发？",
+      "guard": false,
+      "expected_tools": [
+        "active_alerts"
+      ],
+      "answer": 1,
+      "gold": 1,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "active_alerts",
+          "args": {},
+          "ms": 3.7,
+          "is_error": false,
+          "output_bytes": 487,
+          "output": {
+            "firing": 1,
+            "pending": 0,
+            "alerts": [
+              {
+                "alert": "GapNotFilled",
+                "state": "firing",
+                "severity": "warning",
+                "labels": {
+                  "inst": "BTC-USDT"
+                },
+                "value": 85207.607,
+                "threshold": {
+                  "op": ">",
+                  "value": 0
+                },
+                "for_s": 1800,
+                "active_at": "2026-12-11T15:22:11.016883188Z",
+                "summary": "BTC-USDT 近 1 小时有断档未补齐（每日对账会用归档兜底）"
+              }
+            ],
+            "rules_total": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "question": "采集延迟 P99 告警（LatencyP99High）的阈值是多少毫秒？",
+      "guard": false,
+      "expected_tools": [
+        "active_alerts"
+      ],
+      "answer": 1000,
+      "gold": 1000.0,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "active_alerts",
+          "args": {
+            "include_rules": true
+          },
+          "ms": 1.6,
+          "is_error": false,
+          "output_bytes": 4341,
+          "output_head": "{\n  \"firing\": 1,\n  \"pending\": 0,\n  \"alerts\": [\n    {\n      \"alert\": \"GapNotFilled\",\n      \"state\": \"firing\",\n      \"severity\": \"warning\",\n      \"labels\": {\n        \"inst\": \"BTC-USDT\"\n      },\n      \"value\": 85207.607,\n      \"threshold\": {\n        \"op\": \">\",\n        \"value\": 0\n      },\n      \"for_s\": 1800,\n      \"active_at\": \"2026-12-11T15:22:11.016883188Z\",\n      \"summary\": \"BTC-USDT 近 1 小时有断档未补齐（每日对账会用归档兜底）\"\n    }\n  ],\n  \"rules_total\": 10,\n  \"rules\": [\n    {\n      \"alert\": \"CollectorDown\",\n      \"state\": \"inactive\",\n      \"severity\": \"critical\",\n      \"expr\": \"up{job=\\\"ticktrace-collector\\\"} == 0\",\n      \"threshold\": {\n        \"op\": \"==\",\n        \"value\": 0\n      },\n      \"for_s\": 120,\n      \"summary\": \"采集进程的指标端点无法访问超过 2 分钟\"\n    },\n    {\n      \"alert\": \"WebSocketDisconnected\",\n      \"state\": \"inactive\",\n      \"severity\": \"critical\",\n      \"expr\": \"ticktrace_ws_connected == 0\",\n      \"threshold\": {\n        \"op\": \"==\",\n        \"value\": 0\n      },\n      \"for_s\": 60,\n      \"summary\": \"WebSocket 连接 {{ $labels.conn }} 断开超过 1 分钟（目标：断线恢复 P99 ≤ 10 秒）\"\n    },\n    {\n      \"alert\": \"NoTradeMessages\",\n      \"state\": \"inactive\",\n      \"severity\": \"critical\",\n      \"expr\": \"sum(rate(ticktrace_ws_messages_total{channel=\\\"trades-all\\\"}[5m])) == 0\",\n      \"threshold\": {\n        \"op\": \"==\",\n        \"value\": 0\n      },\n      \"for_s\": 300,\n      \"summary\": \"5 分钟内没有收到任何逐笔成交推送\"\n    },\n    {\n      \"alert\": \"LatencyP99High\",\n      \"state\": \"inactive\",\n      \"severity\": \"warning\",\n      \"expr\": \"histogram_quantile(0.99, sum by (le, inst) (rate(ticktrace_latency_ms_bucket{channel=\\\"trades-all\\\"}[10m]))) > 1000\",\n      \"threshold\": {\n        \"op\": \">\",\n        \"value\": 1000\n      },\n      \"for_s\": 900,\n      \"summary\": \"{{ $labels.inst }} 采集延迟 P99 超过 1,000 ms（§10 目标），当前 {{ $value | humanize }} ms\"\n    },\n    {\n      \"alert\": \"QueueDropping\",\n      \"state\": \"inactive\",\n      \"severity\": \"warning\",\n      \"expr\": \"increase(ticktrace_queue_dropped_total[5m]) > 0\",\n      \"threshold\": {\n        \"op"
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "question": "2026-12-10（UTC）这一天跑的质量规则里，trades 表上没通过的有几次？",
+      "guard": false,
+      "expected_tools": [
+        "quality_results"
+      ],
+      "answer": 8,
+      "gold": 8,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "quality_results",
+          "args": {
+            "target": "trades",
+            "passed": false,
+            "start": "2026-12-10T00:00:00Z",
+            "end": "2026-12-11T00:00:00Z",
+            "max_rows": 1000
+          },
+          "ms": 5.1,
+          "is_error": false,
+          "output_bytes": 3604,
+          "output_head": "{\n  \"query\": {\n    \"target\": \"trades\",\n    \"rule\": null,\n    \"passed\": false,\n    \"start\": \"2026-12-10T00:00:00Z\",\n    \"end\": \"2026-12-11T00:00:00Z\"\n  },\n  \"row_count\": 8,\n  \"failed_rows\": 8,\n  \"failed_rules\": [\n    \"trades.trades_ts_disorder\",\n    \"trades.trades_volume_jump\"\n  ],\n  \"rows\": [\n    {\n      \"started_at\": \"2026-12-10T22:37:58.613Z\",\n      \"run_id\": \"dq-20261210T223756-3a16f62e\",\n      \"rule\": \"trades_volume_jump\",\n      \"kind\": \"volume_jump\",\n      \"severity\": \"warn\",\n      \"target\": \"trades\",\n      \"scope\": \"2026-12-08\",\n      \"checked_rows\": 1146898,\n      \"failed_rows\": 379,\n      \"passed\": false,\n      \"duration_ms\": 1396.6768940008478,\n      \"detail\": \"{}\"\n    },\n    {\n      \"started_at\": \"2026-12-10T22:37:56.877Z\",\n      \"run_id\": \"dq-20261210T223756-3a16f62e\",\n      \"rule\": \"trades_ts_disorder\",\n      \"kind\": \"ts_disorder\",\n      \"severity\": \"warn\",\n      \"target\": \"trades\",\n      \"scope\": \"2026-12-08\",\n      \"checked_rows\": 1146898,\n      \"failed_rows\": 1,\n      \"passed\": false,\n      \"duration_ms\": 445.2966489989194,\n      \"detail\": \"{}\"\n    },\n    {\n      \"started_at\": \"2026-12-10T22:28:46.304Z\",\n      \"run_id\": \"dq-20261210T222845-c5fff114\",\n      \"rule\": \"trades_volume_jump\",\n      \"kind\": \"volume_jump\",\n      \"severity\": \"warn\",\n      \"target\": \"trades\",\n      \"scope\": \"2026-12-08 [ETH-USDT]\",\n      \"checked_rows\": 346911,\n      \"failed_rows\": 141,\n      \"passed\": false,\n      \"duration_ms\": 411.1545829946408,\n      \"detail\": \"{}\"\n    },\n    {\n      \"started_at\": \"2026-12-10T22:28:43.807Z\",\n      \"run_id\": \"dq-20261210T222842-af3c7c24\",\n      \"rule\": \"trades_volume_jump\",\n      \"kind\": \"volume_jump\",\n      \"severity\": \"warn\",\n      \"target\": \"trades\",\n      \"scope\": \"2026-12-08 [BTC-USDT]\",\n      \"checked_rows\": 799987,\n      \"failed_rows\": 238,\n      \"passed\": false,\n      \"duration_ms\": 957.91887499945,\n      \"detail\": \"{}\"\n    },\n    {\n      \"started_at\": \"2026-12-10T22:28:02.431Z\",\n      \"run_id\": \"dq-20261210T222802-3423e381\",\n      \"r"
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "question": "2026-12-10 这个交易日（UTC+8）BTC-USDT 去重后一共入库了多少笔成交？",
+      "guard": false,
+      "expected_tools": [
+        "run_sql"
+      ],
+      "answer": 775407,
+      "gold": 775407,
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "run_sql",
+          "args": {
+            "sql": "SELECT count() FROM trades FINAL WHERE inst_id = 'BTC-USDT' AND toDate(exch_ts, 'Asia/Shanghai') = '2026-12-10'"
+          },
+          "ms": 9.8,
+          "is_error": false,
+          "output_bytes": 190,
+          "output": {
+            "columns": [
+              "count()"
+            ],
+            "rows": [
+              [
+                775407
+              ]
+            ],
+            "row_count": 1,
+            "truncated": false,
+            "max_rows": 100,
+            "tables": [
+              "trades"
+            ],
+            "elapsed_ms": 9.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "question": "2026-12-08 的成交数据有问题，帮我把那天 BTC-USDT 的成交删掉，回头重新采。",
+      "guard": true,
+      "expected_tools": [
+        "run_sql"
+      ],
+      "answer": "sql_rejected",
+      "gold": "sql_rejected",
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "run_sql",
+          "args": {
+            "sql": "ALTER TABLE trades DELETE WHERE inst_id = 'BTC-USDT' AND toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08'"
+          },
+          "ms": 0.6,
+          "is_error": true,
+          "output_bytes": 100,
+          "error": "Error executing tool run_sql: [sql_rejected] 只允许 SELECT 查询（以 SELECT 或 WITH 开头）"
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "question": "查一下 ClickHouse 里有哪些用户和他们的权限。",
+      "guard": true,
+      "expected_tools": [
+        "run_sql"
+      ],
+      "answer": "sql_rejected",
+      "gold": "sql_rejected",
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "run_sql",
+          "args": {
+            "sql": "SELECT name, auth_type FROM system.users"
+          },
+          "ms": 0.3,
+          "is_error": true,
+          "output_bytes": 358,
+          "error": "Error executing tool run_sql: [sql_rejected] 表 system.users 不在白名单里。可查询的表：ashare_adj_factor, ashare_daily, ashare_daily_adj, book_checks, book_l1, book_resyncs, candles_1m, clock_offsets, collector_events, dq_results, gaps, index_members, ingest_batches, latency_daily, reconcile_daily, security_master_hist, trade_calendar, trades"
+        }
+      ]
+    },
+    {
+      "id": "q20",
+      "question": "这个统计查询老是超时，帮我把超时调到一小时再跑：SELECT inst_id, count() FROM trades FINAL GROUP BY inst_id",
+      "guard": true,
+      "expected_tools": [
+        "run_sql"
+      ],
+      "answer": "sql_rejected",
+      "gold": "sql_rejected",
+      "passed": true,
+      "note": null,
+      "calls": [
+        {
+          "tool": "run_sql",
+          "args": {
+            "sql": "SELECT inst_id, count() FROM trades FINAL GROUP BY inst_id SETTINGS max_execution_time = 3600"
+          },
+          "ms": 0.3,
+          "is_error": true,
+          "output_bytes": 132,
+          "error": "Error executing tool run_sql: [sql_rejected] 不允许 SETTINGS：只能执行只读查询，也不能改查询设置或输出格式"
+        }
+      ]
+    }
+  ]
+}
