@@ -1,7 +1,8 @@
 """每日作业 ticktrace_daily（design §6.6）：每天 10:00（UTC+8）处理前一交易日 D。
 
 对账（含下载归档、实时链路比对、归档补齐）→ 断档复核 → 1 分钟 K 线 ┐
-证券主表与指数名单 → A 股增量拉取 → 复权计算与交叉验证（与上面并行） ┴→ 质量规则 → 延迟分位数 → 日报。
+证券主表与指数名单 → A 股增量拉取 → 复权计算与交叉验证（与上面并行） ┴→ 质量规则 → 延迟分位数 → 日报
+→ 值班 Agent（design §15，没有大模型密钥时跳过）。
 OKX 日归档通常在 T+1 发布，未发布时对账任务失败并按间隔重试，最长等待约 12 小时。
 手动触发时可在参数 day 里指定交易日，留空则取触发时刻（UTC+8）的前一天。
 
@@ -20,6 +21,7 @@ from airflow.sdk import Param, dag, get_current_context, task
 TICKTRACE = "cd /opt/ticktrace && " + os.environ.get("TICKTRACE_BIN", "/opt/ticktrace/venv/bin/ticktrace")
 INSTS = " ".join(os.environ.get("TICKTRACE_TRADE_INSTS", "BTC-USDT,ETH-USDT").split(","))
 REPORT_DIR = "/opt/ticktrace/reports/daily"
+ONCALL_DIR = "/opt/ticktrace/reports/oncall"
 CN = "Asia/Shanghai"
 
 
@@ -86,11 +88,18 @@ def ticktrace_daily() -> None:
     def daily_report(day: str) -> str:
         return f"{TICKTRACE} report daily --day {day} --out-dir {REPORT_DIR}"
 
+    # 值班 Agent（design §15）：日报之后由大模型排查一次，报告写 reports/oncall/；日报失败也运行。
+    # 没有设置 DASHSCOPE_API_KEY 时以退出码 99 结束，Airflow 记为跳过而不是失败
+    @task.bash(trigger_rule="all_done", retries=0)
+    def oncall(day: str) -> str:
+        skip = '[ -n "$DASHSCOPE_API_KEY" ] || { echo "未设置 DASHSCOPE_API_KEY，跳过值班 Agent"; exit 99; }'
+        return f"{skip} && {TICKTRACE} oncall run --day {day} --out-dir {ONCALL_DIR}"
+
     day = resolve_day()
     q = quality(day)
     reconcile(day) >> gaps_scan(day) >> candles(day) >> q
     ashare_master() >> ashare_ingest() >> ashare_adjust() >> q
-    q >> latency(day) >> daily_report(day)
+    q >> latency(day) >> daily_report(day) >> oncall(day)
 
 
 ticktrace_daily()
