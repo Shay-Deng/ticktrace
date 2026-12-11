@@ -1,0 +1,285 @@
+{
+  "script": "scripts/bench_api.py",
+  "argv": [],
+  "run_at": "2026-12-11T15:51:14+00:00",
+  "git": {
+    "commit": "381946d1fc66bf7beca6a9a8bf1f79b44c51099f",
+    "dirty": false
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "setup": {
+    "clickhouse": "127.0.0.1:8123/ticktrace（只读）",
+    "server": "uvicorn，1 个工作进程，单机回环",
+    "concurrency": 16,
+    "duration_s": 30.0,
+    "warmup_s": 3.0,
+    "day": "2026-12-08",
+    "inst_id": "BTC-USDT",
+    "query_set_size": 51,
+    "query_set": [
+      "/v1/catalog",
+      "/v1/candles?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1440",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-08T01:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T02:00:00Z&end=2026-12-08T03:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T04:00:00Z&end=2026-12-08T05:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T06:00:00Z&end=2026-12-08T07:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T08:00:00Z&end=2026-12-08T09:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T10:00:00Z&end=2026-12-08T11:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T12:00:00Z&end=2026-12-08T13:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T14:00:00Z&end=2026-12-08T15:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T16:00:00Z&end=2026-12-08T17:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T18:00:00Z&end=2026-12-08T19:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T20:00:00Z&end=2026-12-08T21:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T22:00:00Z&end=2026-12-08T23:00:00Z&limit=1000",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1000&cursor=eyJlIjoidHJhZGVzIiwiayI6WyIxMTAzMDMyNzg1Il19",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1000&cursor=eyJlIjoidHJhZGVzIiwiayI6WyIxMTAzMDMzNzg1Il19",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1000&cursor=eyJlIjoidHJhZGVzIiwiayI6WyIxMTAzMDM0Nzg1Il19",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1000&cursor=eyJlIjoidHJhZGVzIiwiayI6WyIxMTAzMDM1Nzg1Il19",
+      "/v1/trades?inst_id=BTC-USDT&start=2026-12-08T00:00:00Z&end=2026-12-09T00:00:00Z&limit=1000&cursor=eyJlIjoidHJhZGVzIiwiayI6WyIxMTAzMDM2Nzg1Il19",
+      "/v1/ashare/daily?code=sh.600519&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600519&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600519&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.601318&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.601318&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.601318&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.600036&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600036&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600036&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.600900&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600900&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600900&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.601012&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.601012&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.601012&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.600276&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600276&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600276&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.603259&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.603259&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.603259&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.600030&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600030&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600030&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.600887&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.600887&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.600887&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/ashare/daily?code=sh.601888&start=2025-01-01&end=2025-12-31&adjust=none",
+      "/v1/ashare/daily?code=sh.601888&start=2025-01-01&end=2025-12-31&adjust=qfq",
+      "/v1/ashare/daily?code=sh.601888&start=2025-01-01&end=2025-12-31&adjust=hfq",
+      "/v1/quality/results?start=2026-12-01T00:00:00Z&end=2026-12-11T00:00:00Z&limit=200",
+      "/v1/reconcile/daily?start=2026-12-01&end=2026-12-11"
+    ],
+    "cpu_count": 18
+  },
+  "runs": {
+    "nocache": {
+      "cache_ttl_s": 0.0,
+      "requests": 9742,
+      "errors": 0,
+      "error_status": [],
+      "error_rate": 0.0,
+      "elapsed_s": 30.098,
+      "qps": 323.7,
+      "latency": {
+        "n": 9742,
+        "p50_ms": 46.78,
+        "p90_ms": 74.68,
+        "p99_ms": 126.12,
+        "max_ms": 205.96,
+        "mean_ms": 49.37
+      },
+      "cache_hit_ratio": 0.0,
+      "mb_per_s": 27.29,
+      "client_cpu_s": 10.54,
+      "server_cpu_s_incl_warmup": 32.75,
+      "by_endpoint": {
+        "ashare_daily": {
+          "n": 5734,
+          "p50_ms": 42.35,
+          "p90_ms": 63.32,
+          "p99_ms": 83.71,
+          "max_ms": 131.46,
+          "mean_ms": 42.94,
+          "avg_kb": 56.1
+        },
+        "candles": {
+          "n": 191,
+          "p50_ms": 48.57,
+          "p90_ms": 64.21,
+          "p99_ms": 87.46,
+          "max_ms": 98.28,
+          "mean_ms": 49.15,
+          "avg_kb": 191.6
+        },
+        "catalog": {
+          "n": 193,
+          "p50_ms": 123.29,
+          "p90_ms": 164.71,
+          "p99_ms": 201.64,
+          "max_ms": 205.96,
+          "mean_ms": 126.43,
+          "avg_kb": 1.2
+        },
+        "quality_results": {
+          "n": 193,
+          "p50_ms": 42.74,
+          "p90_ms": 62.51,
+          "p99_ms": 81.86,
+          "max_ms": 86.11,
+          "mean_ms": 42.85,
+          "avg_kb": 58.4
+        },
+        "reconcile_daily": {
+          "n": 192,
+          "p50_ms": 38.31,
+          "p90_ms": 58.59,
+          "p99_ms": 79.69,
+          "max_ms": 81.65,
+          "mean_ms": 39.48,
+          "avg_kb": 2.1
+        },
+        "trades": {
+          "n": 2287,
+          "p50_ms": 54.33,
+          "p90_ms": 81.03,
+          "p99_ms": 105.47,
+          "max_ms": 144.72,
+          "mean_ms": 54.82,
+          "avg_kb": 116.2
+        },
+        "trades_deep_page": {
+          "n": 952,
+          "p50_ms": 61.46,
+          "p90_ms": 84.9,
+          "p99_ms": 113.26,
+          "max_ms": 133.42,
+          "mean_ms": 62.74,
+          "avg_kb": 174.4
+        }
+      },
+      "targets": {
+        "qps_min": 100.0,
+        "p50_ms_max": 50.0,
+        "p99_ms_max": 300.0,
+        "error_rate_max": 0.0
+      },
+      "targets_met": {
+        "qps": true,
+        "p50": true,
+        "p99": true,
+        "error_rate": true
+      }
+    },
+    "cache": {
+      "cache_ttl_s": 5.0,
+      "requests": 22611,
+      "errors": 0,
+      "error_status": [],
+      "error_rate": 0.0,
+      "elapsed_s": 30.014,
+      "qps": 753.3,
+      "latency": {
+        "n": 22611,
+        "p50_ms": 12.53,
+        "p90_ms": 47.48,
+        "p99_ms": 99.33,
+        "max_ms": 216.71,
+        "mean_ms": 21.23
+      },
+      "cache_hit_ratio": 0.9855,
+      "mb_per_s": 63.62,
+      "client_cpu_s": 19.13,
+      "server_cpu_s_incl_warmup": 7.41,
+      "by_endpoint": {
+        "ashare_daily": {
+          "n": 13283,
+          "p50_ms": 15.75,
+          "p90_ms": 51.12,
+          "p99_ms": 101.45,
+          "max_ms": 204.35,
+          "mean_ms": 23.13,
+          "avg_kb": 56.1
+        },
+        "candles": {
+          "n": 442,
+          "p50_ms": 10.19,
+          "p90_ms": 45.42,
+          "p99_ms": 106.3,
+          "max_ms": 161.61,
+          "mean_ms": 19.71,
+          "avg_kb": 191.6
+        },
+        "catalog": {
+          "n": 442,
+          "p50_ms": 11.4,
+          "p90_ms": 50.31,
+          "p99_ms": 113.86,
+          "max_ms": 155.65,
+          "mean_ms": 22.02,
+          "avg_kb": 1.2
+        },
+        "quality_results": {
+          "n": 441,
+          "p50_ms": 15.07,
+          "p90_ms": 50.87,
+          "p99_ms": 139.99,
+          "max_ms": 216.71,
+          "mean_ms": 23.54,
+          "avg_kb": 58.4
+        },
+        "reconcile_daily": {
+          "n": 441,
+          "p50_ms": 18.36,
+          "p90_ms": 57.21,
+          "p99_ms": 100.88,
+          "max_ms": 135.08,
+          "mean_ms": 26.25,
+          "avg_kb": 2.1
+        },
+        "trades": {
+          "n": 5330,
+          "p50_ms": 9.51,
+          "p90_ms": 39.33,
+          "p99_ms": 92.19,
+          "max_ms": 206.39,
+          "mean_ms": 17.55,
+          "avg_kb": 116.0
+        },
+        "trades_deep_page": {
+          "n": 2232,
+          "p50_ms": 9.39,
+          "p90_ms": 39.24,
+          "p99_ms": 90.12,
+          "max_ms": 166.53,
+          "mean_ms": 17.41,
+          "avg_kb": 174.4
+        }
+      },
+      "targets": {
+        "p99_ms_max": 50.0,
+        "error_rate_max": 0.0
+      },
+      "targets_met": {
+        "p99": false,
+        "error_rate": true
+      }
+    }
+  },
+  "consistency": {
+    "inst_id": "BTC-USDT",
+    "utc_day": "2026-12-08",
+    "page_size": 5000,
+    "requests": 101,
+    "api_rows": 503256,
+    "final_rows": 503256,
+    "api_unique": 503256,
+    "identical": true,
+    "seconds": 2.93,
+    "rows_per_s": 171912
+  }
+}
