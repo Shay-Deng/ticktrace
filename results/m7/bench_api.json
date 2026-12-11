@@ -1,9 +1,9 @@
 {
   "script": "scripts/bench_api.py",
   "argv": [],
-  "run_at": "2026-12-11T15:53:39+00:00",
+  "run_at": "2026-12-11T15:55:50+00:00",
   "git": {
-    "commit": "b6f5b563c8394d3c23af317b56443cab457ee8de",
+    "commit": "f84ffa94f2aeaf566b7305d1f2149249d0621b3b",
     "dirty": false
   },
   "env": {
@@ -16,6 +16,7 @@
     "clickhouse": "127.0.0.1:8123/ticktrace（只读）",
     "server": "uvicorn，1 个工作进程，单机回环",
     "concurrency": 16,
+    "client_procs": 4,
     "duration_s": 30.0,
     "warmup_s": 3.0,
     "day": "2026-12-08",
@@ -79,99 +80,99 @@
   "runs": {
     "nocache": {
       "cache_ttl_s": 0.0,
-      "requests": 9091,
+      "requests": 8800,
       "errors": 0,
       "error_status": [],
       "error_rate": 0.0,
-      "elapsed_s": 30.038,
-      "qps": 302.6,
+      "elapsed_s": 30.048,
+      "qps": 292.9,
       "latency": {
-        "n": 9091,
-        "p50_ms": 49.7,
-        "p90_ms": 80.05,
-        "p99_ms": 135.59,
-        "max_ms": 247.21,
-        "mean_ms": 52.84
+        "n": 8800,
+        "p50_ms": 51.28,
+        "p90_ms": 83.1,
+        "p99_ms": 139.28,
+        "max_ms": 262.86,
+        "mean_ms": 54.52
       },
       "server_latency": {
-        "n": 9091,
-        "p50_ms": 36.12,
-        "p90_ms": 66.13,
-        "p99_ms": 120.2,
-        "max_ms": 240.53,
-        "mean_ms": 39.3
+        "n": 8800,
+        "p50_ms": 42.62,
+        "p90_ms": 74.7,
+        "p99_ms": 132.2,
+        "max_ms": 245.29,
+        "mean_ms": 45.42
       },
       "cache_status": {
         "HIT": 0,
         "COALESCED": 0,
-        "MISS": 9091
+        "MISS": 8800
       },
       "cache_hit_ratio": 0.0,
-      "mb_per_s": 25.55,
-      "client_cpu_s": 10.59,
-      "server_cpu_s_incl_warmup": 31.94,
+      "mb_per_s": 24.76,
+      "client_cpu_s": 10.98,
+      "server_cpu_s_incl_warmup": 46.56,
       "by_endpoint": {
         "ashare_daily": {
-          "n": 5336,
-          "p50_ms": 44.63,
-          "p90_ms": 67.2,
-          "p99_ms": 91.38,
-          "max_ms": 149.81,
-          "mean_ms": 45.74,
+          "n": 5160,
+          "p50_ms": 45.79,
+          "p90_ms": 69.98,
+          "p99_ms": 98.5,
+          "max_ms": 156.91,
+          "mean_ms": 47.19,
           "avg_kb": 56.1
         },
         "candles": {
-          "n": 178,
-          "p50_ms": 50.67,
-          "p90_ms": 72.48,
-          "p99_ms": 97.85,
-          "max_ms": 136.79,
-          "mean_ms": 52.21,
+          "n": 174,
+          "p50_ms": 52.26,
+          "p90_ms": 74.18,
+          "p99_ms": 108.77,
+          "max_ms": 137.68,
+          "mean_ms": 54.26,
           "avg_kb": 191.6
         },
         "catalog": {
-          "n": 180,
-          "p50_ms": 129.35,
-          "p90_ms": 174.59,
-          "p99_ms": 242.45,
-          "max_ms": 247.21,
-          "mean_ms": 134.32,
+          "n": 174,
+          "p50_ms": 134.52,
+          "p90_ms": 187.19,
+          "p99_ms": 262.31,
+          "max_ms": 262.86,
+          "mean_ms": 142.39,
           "avg_kb": 1.2
         },
         "quality_results": {
-          "n": 179,
-          "p50_ms": 40.24,
-          "p90_ms": 68.75,
-          "p99_ms": 102.27,
-          "max_ms": 147.74,
-          "mean_ms": 43.71,
+          "n": 174,
+          "p50_ms": 44.28,
+          "p90_ms": 64.42,
+          "p99_ms": 82.71,
+          "max_ms": 124.05,
+          "mean_ms": 45.71,
           "avg_kb": 58.4
         },
         "reconcile_daily": {
-          "n": 179,
-          "p50_ms": 42.19,
-          "p90_ms": 67.77,
-          "p99_ms": 91.78,
-          "max_ms": 103.23,
-          "mean_ms": 43.64,
+          "n": 174,
+          "p50_ms": 37.73,
+          "p90_ms": 66.32,
+          "p99_ms": 88.82,
+          "max_ms": 104.48,
+          "mean_ms": 41.25,
           "avg_kb": 2.1
         },
         "trades": {
-          "n": 2150,
-          "p50_ms": 58.32,
-          "p90_ms": 86.97,
-          "p99_ms": 118.3,
-          "max_ms": 165.83,
-          "mean_ms": 59.38,
-          "avg_kb": 116.3
+          "n": 2079,
+          "p50_ms": 60.58,
+          "p90_ms": 90.66,
+          "p99_ms": 119.46,
+          "max_ms": 150.7,
+          "mean_ms": 60.8,
+          "avg_kb": 116.5
         },
         "trades_deep_page": {
-          "n": 889,
-          "p50_ms": 64.72,
-          "p90_ms": 91.35,
-          "p99_ms": 125.94,
-          "max_ms": 152.47,
-          "mean_ms": 66.99,
+          "n": 865,
+          "p50_ms": 66.6,
+          "p90_ms": 95.45,
+          "p99_ms": 130.75,
+          "max_ms": 180.56,
+          "mean_ms": 69.97,
           "avg_kb": 174.4
         }
       },
@@ -183,106 +184,106 @@
       },
       "targets_met": {
         "qps": true,
-        "p50": true,
+        "p50": false,
         "p99": true,
         "error_rate": true
       }
     },
     "cache": {
       "cache_ttl_s": 5.0,
-      "requests": 21959,
+      "requests": 153292,
       "errors": 0,
       "error_status": [],
       "error_rate": 0.0,
-      "elapsed_s": 30.01,
-      "qps": 731.7,
+      "elapsed_s": 30.002,
+      "qps": 5109.4,
       "latency": {
-        "n": 21959,
-        "p50_ms": 12.95,
-        "p90_ms": 49.3,
-        "p99_ms": 106.61,
-        "max_ms": 226.0,
-        "mean_ms": 21.86
+        "n": 153292,
+        "p50_ms": 2.89,
+        "p90_ms": 3.59,
+        "p99_ms": 8.23,
+        "max_ms": 83.06,
+        "mean_ms": 3.12
       },
       "server_latency": {
-        "n": 21959,
-        "p50_ms": 0.21,
-        "p90_ms": 0.39,
-        "p99_ms": 5.01,
-        "max_ms": 65.44,
-        "mean_ms": 0.4
+        "n": 153292,
+        "p50_ms": 1.42,
+        "p90_ms": 1.76,
+        "p99_ms": 4.28,
+        "max_ms": 81.72,
+        "mean_ms": 1.57
       },
       "cache_status": {
-        "HIT": 21618,
-        "COALESCED": 35,
+        "HIT": 151972,
+        "COALESCED": 1014,
         "MISS": 306
       },
-      "cache_hit_ratio": 0.9861,
-      "mb_per_s": 61.71,
-      "client_cpu_s": 19.83,
-      "server_cpu_s_incl_warmup": 8.17,
+      "cache_hit_ratio": 0.998,
+      "mb_per_s": 431.13,
+      "client_cpu_s": 75.1,
+      "server_cpu_s_incl_warmup": 119.97,
       "by_endpoint": {
         "ashare_daily": {
-          "n": 12945,
-          "p50_ms": 15.79,
-          "p90_ms": 52.42,
-          "p99_ms": 108.83,
-          "max_ms": 226.0,
-          "mean_ms": 23.77,
+          "n": 90202,
+          "p50_ms": 2.83,
+          "p90_ms": 3.49,
+          "p99_ms": 6.45,
+          "max_ms": 64.55,
+          "mean_ms": 3.0,
           "avg_kb": 56.1
         },
         "candles": {
-          "n": 429,
-          "p50_ms": 11.25,
-          "p90_ms": 39.36,
-          "p99_ms": 104.73,
-          "max_ms": 170.88,
-          "mean_ms": 19.34,
+          "n": 3002,
+          "p50_ms": 2.99,
+          "p90_ms": 3.77,
+          "p99_ms": 9.67,
+          "max_ms": 20.66,
+          "mean_ms": 3.24,
           "avg_kb": 191.6
         },
         "catalog": {
-          "n": 429,
-          "p50_ms": 12.03,
-          "p90_ms": 49.33,
-          "p99_ms": 116.59,
-          "max_ms": 148.15,
-          "mean_ms": 22.29,
+          "n": 3002,
+          "p50_ms": 2.85,
+          "p90_ms": 3.6,
+          "p99_ms": 47.89,
+          "max_ms": 83.06,
+          "mean_ms": 3.8,
           "avg_kb": 1.2
         },
         "quality_results": {
-          "n": 429,
-          "p50_ms": 14.72,
-          "p90_ms": 51.62,
-          "p99_ms": 119.06,
-          "max_ms": 167.21,
-          "mean_ms": 23.37,
+          "n": 3001,
+          "p50_ms": 2.87,
+          "p90_ms": 3.53,
+          "p99_ms": 7.71,
+          "max_ms": 25.0,
+          "mean_ms": 3.07,
           "avg_kb": 58.4
         },
         "reconcile_daily": {
-          "n": 428,
-          "p50_ms": 18.28,
-          "p90_ms": 56.55,
-          "p99_ms": 135.28,
-          "max_ms": 164.44,
-          "mean_ms": 26.51,
+          "n": 3001,
+          "p50_ms": 2.89,
+          "p90_ms": 3.66,
+          "p99_ms": 7.39,
+          "max_ms": 23.86,
+          "mean_ms": 3.1,
           "avg_kb": 2.1
         },
         "trades": {
-          "n": 5150,
-          "p50_ms": 9.76,
-          "p90_ms": 40.57,
-          "p99_ms": 98.49,
-          "max_ms": 185.06,
-          "mean_ms": 18.32,
-          "avg_kb": 116.3
+          "n": 36050,
+          "p50_ms": 2.97,
+          "p90_ms": 3.72,
+          "p99_ms": 11.19,
+          "max_ms": 70.81,
+          "mean_ms": 3.27,
+          "avg_kb": 116.2
         },
         "trades_deep_page": {
-          "n": 2149,
-          "p50_ms": 10.01,
-          "p90_ms": 39.56,
-          "p99_ms": 94.46,
-          "max_ms": 139.0,
-          "mean_ms": 18.0,
+          "n": 15034,
+          "p50_ms": 3.0,
+          "p90_ms": 3.79,
+          "p99_ms": 14.94,
+          "max_ms": 55.36,
+          "mean_ms": 3.39,
           "avg_kb": 174.4
         }
       },
@@ -291,7 +292,7 @@
         "error_rate_max": 0.0
       },
       "targets_met": {
-        "p99": false,
+        "p99": true,
         "error_rate": true
       }
     }
@@ -305,7 +306,7 @@
     "final_rows": 503256,
     "api_unique": 503256,
     "identical": true,
-    "seconds": 2.97,
-    "rows_per_s": 169572
+    "seconds": 2.89,
+    "rows_per_s": 174359
   }
 }
