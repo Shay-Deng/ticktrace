@@ -362,7 +362,12 @@ def summarize_runs(results: list[dict[str, Any]], runs: int) -> dict[str, Any]:
 
 
 async def run_case(
-    case: dict[str, Any], snap: dict[str, Any], model_name: str | None, runs: int, tmp: Path
+    case: dict[str, Any],
+    snap: dict[str, Any],
+    model_name: str | None,
+    runs: int,
+    tmp: Path,
+    thinking: bool = False,
 ) -> dict[str, Any]:
     trigger = trigger_of(case, snap)
     price = price_of(model_name or DEFAULT_MODEL)
@@ -387,7 +392,7 @@ async def run_case(
     if model_name is None:
         return out
     for k in range(runs):
-        model: ChatModel = DashScopeModel(model_name)
+        model: ChatModel = DashScopeModel(model_name, thinking=thinking)
         doc, trace = await run_oncall(build(case, snap, tmp), model, trigger, price=price, limits=Limits())
         doc["run"]["name"] = f"case{case['id']}-run{k + 1}"
         write_outputs(doc, trace, RUNS_DIR)
@@ -439,7 +444,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
             seeded[snap_id] = seed_snapshot(snap)
             for case in [c for c in cases if c["snapshot"] == snap_id]:
                 print(f"第 {case['id']} 题：{case['title']}")
-                res = await run_case(case, snap, model_name, args.runs, tmp)
+                res = await run_case(case, snap, model_name, args.runs, tmp, args.thinking)
                 print(
                     f"  证据可得：{'是' if res['evidence_available']['ok'] else '否'}；"
                     f"参考答案判分 {res['reference_grade']['points']}/{res['reference_grade']['max_points']}"
@@ -483,6 +488,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
         }
     return {
         "model": model_name or skipped,
+        "thinking": args.thinking,
         "price": {
             "model": price.model,
             "source": price.source,
@@ -549,6 +555,7 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3, help="每题跑几次真实模型，默认 3")
     ap.add_argument("--cases", type=int, nargs="*", help="只跑这些题号")
     ap.add_argument("--no-model", action="store_true", help="不调用真实模型，只做证据可得和判分流水线自检")
+    ap.add_argument("--thinking", action="store_true", help="开启模型思考（默认关闭）")
     ap.add_argument(
         "--set",
         choices=("tune", "holdout"),

@@ -28,7 +28,7 @@ def _run(args: argparse.Namespace) -> int:
         return 2
     try:
         price = price_of(args.model)
-        model = DashScopeModel(args.model, timeout=args.request_timeout)
+        model = DashScopeModel(args.model, timeout=args.request_timeout, thinking=args.thinking)
     except (ValueError, ModelError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -81,6 +81,9 @@ def register(sub: Any) -> None:
     run.add_argument("--alert", action="store_true", help="由 Prometheus 告警触发，排查正在触发的告警")
     run.add_argument("--question", help="值班人员的具体问题（可选）")
     run.add_argument("--model", default="qwen3.7-flash", help="百炼模型名，默认 qwen3.7-flash")
+    run.add_argument(
+        "--thinking", action="store_true", help="开启模型思考（思考 token 按输出价计费，最多 2,000）"
+    )
     run.add_argument("--out-dir", default=str(REPO_ROOT / "reports" / "oncall"), help="报告目录")
     run.add_argument("--max-steps", type=int, default=20, help="模型调用次数上限")
     run.add_argument("--max-tokens", type=int, default=200_000, help="累计 token 上限")

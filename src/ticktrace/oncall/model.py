@@ -66,7 +66,11 @@ def _error_text(resp: httpx.Response) -> str:
 
 
 class DashScopeModel:
-    """百炼 OpenAI 兼容接口。关闭思考（enable_thinking=false），温度 0。"""
+    """百炼 OpenAI 兼容接口，温度 0。
+
+    thinking=False（默认）时关闭思考；True 时开启思考，思考 token 按输出价计费，上限 thinking_budget。
+    指定了 tool_choice 的请求（强制提交）一律关闭思考：开启思考时接口不支持指定工具。
+    """
 
     def __init__(
         self,
@@ -77,6 +81,8 @@ class DashScopeModel:
         timeout: float = 60.0,
         max_retries: int = 3,
         max_completion_tokens: int = 2000,
+        thinking: bool = False,
+        thinking_budget: int = 2000,
         http: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
@@ -89,12 +95,14 @@ class DashScopeModel:
         self.timeout = timeout
         self.max_retries = max_retries
         self.max_completion_tokens = max_completion_tokens
+        self.thinking = thinking
+        self.thinking_budget = thinking_budget
         self._http = http
         self._sleep = sleep
 
     def __repr__(self) -> str:
         # 不在任何输出里带出密钥
-        return f"DashScopeModel(model={self.name!r}, base_url={self.base_url!r})"
+        return f"DashScopeModel(model={self.name!r}, base_url={self.base_url!r}, thinking={self.thinking})"
 
     async def complete(
         self,
@@ -102,13 +110,16 @@ class DashScopeModel:
         tools: list[dict[str, Any]],
         tool_choice: str | dict[str, Any] | None = None,
     ) -> ChatResult:
+        think = self.thinking and tool_choice is None
         body: dict[str, Any] = {
             "model": self.name,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": self.max_completion_tokens,
-            "enable_thinking": False,
+            "max_tokens": self.max_completion_tokens + (self.thinking_budget if think else 0),
+            "enable_thinking": think,
         }
+        if think:
+            body["thinking_budget"] = self.thinking_budget
         if tools:
             body["tools"] = tools
             body["parallel_tool_calls"] = True

@@ -432,6 +432,23 @@ def dashscope(handler: Any, **kw: Any) -> tuple[DashScopeModel, list[float]]:
     return DashScopeModel("qwen3.7-flash", api_key="sk-test-secret", http=http, sleep=sleep, **kw), slept
 
 
+async def test_dashscope_thinking_off_when_tool_forced() -> None:
+    seen: list[dict[str, Any]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(req.content))
+        return httpx.Response(200, json=ok_body())
+
+    model, _ = dashscope(handler, thinking=True, thinking_budget=1500)
+    msgs = [{"role": "user", "content": "hi"}]
+    await model.complete(msgs, [{"type": "function"}])
+    await model.complete(msgs, [{"type": "function"}], {"type": "function", "function": {"name": "x"}})
+    first = (seen[0]["enable_thinking"], seen[0]["thinking_budget"], seen[0]["max_tokens"])
+    assert first == (True, 1500, 3500)
+    assert (seen[1]["enable_thinking"], seen[1]["max_tokens"]) == (False, 2000)
+    assert "thinking_budget" not in seen[1]
+
+
 async def test_dashscope_request_and_parse() -> None:
     seen: list[httpx.Request] = []
 
