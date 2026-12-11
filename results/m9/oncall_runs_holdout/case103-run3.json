@@ -5,7 +5,7 @@
     "day": null,
     "question": "12-10 23:00 采集器两条连接都因为 pong 超时断开过，断线期间的成交补全了吗？",
     "now": "2026-12-11T00:30:00Z",
-    "started_at": "2026-12-11T21:55:04Z",
+    "started_at": "2026-12-11T23:03:16Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,13 +39,13 @@
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 9,
-      "prompt_tokens": 135638,
-      "completion_tokens": 4174,
-      "total_tokens": 139812,
-      "cost_yuan": 0.030467,
-      "seconds": 48.09,
-      "tool_calls": 8,
+      "model_calls": 6,
+      "prompt_tokens": 70027,
+      "completion_tokens": 10188,
+      "total_tokens": 80215,
+      "cost_yuan": 0.022156,
+      "seconds": 97.86,
+      "tool_calls": 5,
       "invalid_calls": 0
     }
   },
@@ -59,37 +59,70 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "12-10 23:00 UTC 附近采集器发生了 3 次 pong_timeout 导致的连接断开，但每次断线都非常短暂（几秒到十几秒），且都迅速恢复了。断线期间的成交通过 REST 补档已经完整覆盖，BTC-USDT 和 ETH-USDT 的 trade_id 均连续，没有数据缺失。gaps 表中没有未补齐的断档（status != 'filled' 的记录为 0）。质量规则中 trades_ts_disorder 和 trades_volume_jump 有少量失败，但均为 warn 级规则，属于正常提示。对账记录尚未生成是因为每日作业还未运行（当前时间 2026-12-11T00:30:00Z，每日作业在 UTC+8 的 10:00 即 UTC 02:00 才处理前一天）。",
+    "summary": "12-10 23:00 UTC 起的 pong_timeout 断线期间成交已全部补齐。三条断线分别发生在 23:00、00:18、00:22 UTC，每次断线后采集器自动重连并触发 REST 补档。gaps 表 6 条记录（BTC 3 条、ETH 3 条）状态均为 filled，累计补齐 9,936 笔成交。主机虽有 Clamshell Sleep 但未影响数据采集完整性。质量规则 warn 级失败属正常范围，无告警触发。",
     "window": null,
-    "key_facts": [],
+    "key_facts": [
+      {
+        "name": "断线次数",
+        "value": 3,
+        "unit": "次"
+      },
+      {
+        "name": "断线起止时间",
+        "value": "2026-12-10T23:00:12Z 至 2026-12-11T00:22:45Z",
+        "unit": "UTC"
+      },
+      {
+        "name": "补齐成交笔数",
+        "value": 9936,
+        "unit": "笔"
+      },
+      {
+        "name": "BTC-USDT 补齐笔数",
+        "value": 5401,
+        "unit": "笔"
+      },
+      {
+        "name": "ETH-USDT 补齐笔数",
+        "value": 4535,
+        "unit": "笔"
+      }
+    ],
     "findings": [
       {
-        "statement": "2026-12-10T23:00:12Z 到 2026-12-11T00:22:45Z 期间发生了 3 次 pong_timeout 断线，每次持续几秒到十几秒，均迅速恢复。",
+        "statement": "23:00-00:22 UTC 期间发生 3 次 pong_timeout 断线，每次均在 1-2 分钟内恢复连接",
         "evidence": [
-          "E6",
-          "E8"
+          "E12"
         ]
       },
       {
-        "statement": "所有断线时段的成交通过 REST 补档已完整覆盖，trade_id 连续无缺失。第一次断线（23:00:12-23:00:16）BTC-USDT 412 笔、ETH-USDT 129 笔；第二次断线（00:18:34-00:18:47）BTC-USDT 55 笔、ETH-USDT 28 笔；第三次断线（00:22:43-00:22:47）BTC-USDT 25 笔、ETH-USDT 1 笔。",
+        "statement": "所有断档已通过 REST 补档补齐，gaps 表无 open/partial/error 状态记录",
         "evidence": [
-          "E11",
-          "E12",
-          "E13",
-          "E14",
-          "E15"
+          "E10"
         ]
       },
       {
-        "statement": "gaps 表中没有未补齐的断档（status != 'filled' 的记录为 0）。",
+        "statement": "断线期间成交数据完整，BTC-USDT 补齐 5,401 笔，ETH-USDT 补齐 4,535 笔，合计 9,936 笔",
         "evidence": [
-          "E5"
+          "E10"
         ]
       },
       {
-        "statement": "trades_ts_disorder 和 trades_volume_jump 为 warn 级规则，少量失败属正常提示，不构成事故。",
+        "statement": "主机在 00:03-00:22 UTC 有多次短时 Clamshell Sleep，但采集进程仍正常记录重连事件",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_ts_disorder 和 trades_volume_jump 为 warn 级，失败率低于 0.03%，属正常波动",
         "evidence": [
           "E2"
+        ]
+      },
+      {
+        "statement": "当前无 firing 或 pending 告警",
+        "evidence": [
+          "E3"
         ]
       }
     ],
@@ -155,7 +188,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":5.7}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":5.8}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -187,99 +220,61 @@
         "id": "E8",
         "tool": "run_sql",
         "args": {
-          "max_rows": 100,
-          "sql": "SELECT ts, kind, detail FROM collector_events WHERE ts >= '2026-12-10 22:50:00' AND ts < '2026-12-11 00:30:00' ORDER BY ts"
+          "max_rows": 50,
+          "sql": "SELECT inst_id, count() AS trades_count FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10T23:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"ts\",\"kind\",\"detail\"],\"rows\":[[\"2026-12-10T23:00:12.580000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-10T23:00:13.320000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-10T23:00:13.489000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\"],[\"2026-12-10T23:00:13.902000Z\",\"recovered\",\"first data after reconnect\"],[\"2026-12-10T23:00:15.557000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\"],[\"2026-12-10T23:00:15.721000Z\",\"recovered\",\"first data after reconnect\"],[\"2026-12-11T00:18:34.997000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-11T00:18:36.096000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\"],[\"2026…（截断）",
-        "sql": "SELECT ts, kind, detail FROM collector_events WHERE ts >= '2026-12-10 22:50:00' AND ts < '2026-12-11 00:30:00' ORDER BY ts"
+        "output": "{\"columns\":[\"inst_id\",\"trades_count\"],\"rows\":[[\"ETH-USDT\",14349],[\"BTC-USDT\",32933]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":6.8}",
+        "sql": "SELECT inst_id, count() AS trades_count FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10T23:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id"
       },
       {
         "id": "E9",
-        "tool": "get_trades",
+        "tool": "run_sql",
         "args": {
-          "end": "2026-12-11T00:23:00Z",
-          "exchange": "okx",
-          "inst_id": "BTC-USDT",
           "max_rows": 50,
-          "start": "2026-12-10T22:59:00Z"
+          "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, source ORDER BY inst_id, source"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"query\":{\"inst_id\":\"BTC-USDT\",\"exchange\":\"okx\",\"start\":\"2026-12-10T22:59:00Z\",\"end\":\"2026-12-11T00:23:00Z\"},\"rows\":[{\"trade_id\":1105207058,\"exch_ts\":\"2026-12-10T22:59:00.126Z\",\"price\":\"46979.00000000\",\"size\":\"0.00237953\",\"side\":\"sell\",\"recv_ts\":\"2026-12-10T23:00:24.007825Z\",\"source\":\"rest\"},{\"trade_id\":1105207059,\"exch_ts\":\"2026-12-10T22:59:01.332Z\",\"price\":\"46979.10000000\",\"size\":\"0.00010643\",\"side\":\"buy\",\"recv_ts\":\"2026-12-10T23:00:24.007825Z\",\"source\":\"rest\"},{\"trade_id\":1105207060,\"exch_ts\":\"2026-12-10T22:59:01.793Z\",\"price\":\"46974.00000000\",\"size\":\"0.00126626\",\"side\":\"buy\",\"recv_ts\":\"202…（截断）"
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"cnt\"],\"rows\":[[\"BTC-USDT\",\"ws\",32933],[\"BTC-USDT\",\"rest\",2473],[\"ETH-USDT\",\"ws\",14349],[\"ETH-USDT\",\"rest\",961]],\"row_count\":4,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":12.8}",
+        "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:00' AND exch_ts < '2026-12-11T00:30:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
         "id": "E10",
         "tool": "run_sql",
         "args": {
           "max_rows": 50,
-          "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T22:59:00' AND exch_ts < '2026-12-11T00:23:00' GROUP BY inst_id, source ORDER BY inst_id, source"
+          "sql": "SELECT inst_id, status, fill_method, from_id, to_id, detected_at, updated_at, filled_rows, to_id - from_id + 1 AS missing_count FROM gaps FINAL WHERE detected_at >= '2026-12-10T22:00:00' ORDER BY inst_id, detected_at"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"cnt\"],\"rows\":[[\"BTC-USDT\",\"ws\",29955],[\"BTC-USDT\",\"rest\",2710],[\"ETH-USDT\",\"ws\",13703],[\"ETH-USDT\",\"rest\",1091]],\"row_count\":4,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":11.4}",
-        "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T22:59:00' AND exch_ts < '2026-12-11T00:23:00' GROUP BY inst_id, source ORDER BY inst_id, source"
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"from_id\",\"to_id\",\"detected_at\",\"updated_at\",\"filled_rows\",\"missing_count\"],\"rows\":[[\"BTC-USDT\",\"filled\",\"rest\",1105204367,1105207897,\"2026-12-10T23:00:15.721000Z\",\"2026-12-10T23:00:33.620000Z\",3531,3531],[\"BTC-USDT\",\"filled\",\"rest\",1105237620,1105238310,\"2026-12-11T00:18:36.337000Z\",\"2026-12-11T00:18:43.795000Z\",691,691],[\"BTC-USDT\",\"filled\",\"rest\",1105238498,1105239676,\"2026-12-11T00:22:44.782000Z\",\"2026-12-11T00:22:54.077000Z\",1179,1179],[\"ETH-USDT\",\"filled\",\"rest\",905735670,905737426,\"2026-12-10T23:00:15.811000Z\",\"2026-12-10T23:00:45.304000Z\",17…（截断）",
+        "sql": "SELECT inst_id, status, fill_method, from_id, to_id, detected_at, updated_at, filled_rows, to_id - from_id + 1 AS missing_count FROM gaps FINAL WHERE detected_at >= '2026-12-10T22:00:00' ORDER BY inst_id, detected_at"
       },
       {
         "id": "E11",
         "tool": "run_sql",
         "args": {
           "max_rows": 50,
-          "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id, source ORDER BY inst_id, source"
+          "sql": "SELECT trade_date, inst_id, completeness, passed, ws_count, archive_count, db_count, missing FROM reconcile_daily FINAL WHERE trade_date >= '2026-12-10' ORDER BY trade_date, inst_id"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"cnt\"],\"rows\":[[\"BTC-USDT\",\"ws\",9],[\"BTC-USDT\",\"rest\",403],[\"ETH-USDT\",\"ws\",36],[\"ETH-USDT\",\"rest\",93]],\"row_count\":4,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":14.4}",
-        "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id, source ORDER BY inst_id, source"
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"reconcile_daily\"],\"elapsed_ms\":8.5}",
+        "sql": "SELECT trade_date, inst_id, completeness, passed, ws_count, archive_count, db_count, missing FROM reconcile_daily FINAL WHERE trade_date >= '2026-12-10' ORDER BY trade_date, inst_id"
       },
       {
         "id": "E12",
         "tool": "run_sql",
         "args": {
           "max_rows": 50,
-          "sql": "SELECT inst_id, min(trade_id) AS first_id, max(trade_id) AS last_id, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id ORDER BY inst_id"
+          "sql": "SELECT ts, kind, detail FROM collector_events WHERE ts >= '2026-12-10T22:50:00' AND ts < '2026-12-11T00:30:00' ORDER BY ts"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"first_id\",\"last_id\",\"cnt\"],\"rows\":[[\"BTC-USDT\",1105207495,1105207906,412],[\"ETH-USDT\",905737334,905737462,129]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":12.1}",
-        "sql": "SELECT inst_id, min(trade_id) AS first_id, max(trade_id) AS last_id, count() AS cnt FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id ORDER BY inst_id"
-      },
-      {
-        "id": "E13",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 10,
-          "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id ORDER BY inst_id"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"cnt\",\"id_range\"],\"rows\":[[\"BTC-USDT\",412,412],[\"ETH-USDT\",129,129]],\"row_count\":2,\"truncated\":false,\"max_rows\":10,\"tables\":[\"trades\"],\"elapsed_ms\":14.7}",
-        "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-10T23:00:12' AND exch_ts < '2026-12-10T23:00:16' GROUP BY inst_id ORDER BY inst_id"
-      },
-      {
-        "id": "E14",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 10,
-          "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-11T00:18:34' AND exch_ts < '2026-12-11T00:18:47' GROUP BY inst_id ORDER BY inst_id"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"cnt\",\"id_range\"],\"rows\":[[\"BTC-USDT\",55,55],[\"ETH-USDT\",28,28]],\"row_count\":2,\"truncated\":false,\"max_rows\":10,\"tables\":[\"trades\"],\"elapsed_ms\":6.8}",
-        "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-11T00:18:34' AND exch_ts < '2026-12-11T00:18:47' GROUP BY inst_id ORDER BY inst_id"
-      },
-      {
-        "id": "E15",
-        "tool": "run_sql",
-        "args": {
-          "max_rows": 10,
-          "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-11T00:22:43' AND exch_ts < '2026-12-11T00:22:47' GROUP BY inst_id ORDER BY inst_id"
-        },
-        "by": "model",
-        "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"cnt\",\"id_range\"],\"rows\":[[\"BTC-USDT\",25,25],[\"ETH-USDT\",1,1]],\"row_count\":2,\"truncated\":false,\"max_rows\":10,\"tables\":[\"trades\"],\"elapsed_ms\":11.3}",
-        "sql": "SELECT inst_id, count() AS cnt, max(trade_id) - min(trade_id) + 1 AS id_range FROM trades WHERE exch_ts >= '2026-12-11T00:22:43' AND exch_ts < '2026-12-11T00:22:47' GROUP BY inst_id ORDER BY inst_id"
+        "output": "{\"columns\":[\"ts\",\"kind\",\"detail\"],\"rows\":[[\"2026-12-10T23:00:12.580000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-10T23:00:13.320000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-10T23:00:13.489000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/public\"],[\"2026-12-10T23:00:13.902000Z\",\"recovered\",\"first data after reconnect\"],[\"2026-12-10T23:00:15.557000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\"],[\"2026-12-10T23:00:15.721000Z\",\"recovered\",\"first data after reconnect\"],[\"2026-12-11T00:18:34.997000Z\",\"disconnect\",\"pong_timeout\"],[\"2026-12-11T00:18:36.096000Z\",\"connect\",\"wss://ws.okx.com/ws/v5/business\"],[\"2026…（截断）",
+        "sql": "SELECT ts, kind, detail FROM collector_events WHERE ts >= '2026-12-10T22:50:00' AND ts < '2026-12-11T00:30:00' ORDER BY ts"
       }
     ]
   }

@@ -5,7 +5,7 @@
     "day": null,
     "question": "12-10 17:55 前后采集器的两条 WebSocket 连接各断了一次，丢数据了吗？需要处理吗？",
     "now": "2026-12-10T22:38:30Z",
-    "started_at": "2026-12-11T21:58:21Z",
+    "started_at": "2026-12-11T23:08:37Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,13 +39,13 @@
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 1,
-      "prompt_tokens": 10041,
-      "completion_tokens": 1139,
-      "total_tokens": 11180,
-      "cost_yuan": 0.002919,
-      "seconds": 10.6,
-      "tool_calls": 0,
+      "model_calls": 2,
+      "prompt_tokens": 21047,
+      "completion_tokens": 4849,
+      "total_tokens": 25896,
+      "cost_yuan": 0.008089,
+      "seconds": 46.4,
+      "tool_calls": 1,
       "invalid_calls": 0
     }
   },
@@ -59,45 +59,38 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "12-10 17:55 前后的 WebSocket 断线是注入的故障测试（fault_injected），business 频道在 17:55:52 被断开，public 频道在 17:56:17 被断开，重连在数秒内完成。经核查：无未补齐的断档（gaps 为空）、每小时成交数据连续、主机未睡眠、无活跃告警，**没有造成数据丢失**，无需处理。",
+    "summary": "12-10 17:55 前后两条 WebSocket 连接各断了一次（business 因 fault_injected，public 因 ConnectionClosedError），共产生 6 个断档（约 906 笔成交），已全部通过 REST 补档补齐（status=filled）。数据完整，无丢失，无需处理。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "17:55:52 触发 fault_kill_ws 注入故障，business 频道 disconnect（fault_injected），17:55:53 即 recovered；17:56:17 public 频道也被 fault_kill_ws 断开",
+        "statement": "两条 WebSocket 连接在 17:55-17:56 期间各断开一次，原因是测试注入（fault_injected）和 ConnectionClosedError。",
         "evidence": [
           "E6"
         ]
       },
       {
-        "statement": "gaps 表中 status != 'filled' 的记录为 0，所有断档均已补齐",
+        "statement": "断线期间产生 6 个断档，总计约 906 笔成交缺失，均已通过 REST 补档补齐，无 open/partial/error 状态的断档。",
         "evidence": [
+          "E8",
           "E5"
         ]
       },
       {
-        "statement": "17:00-22:00 每小时均有 ws 成交数据，17:00 小时 1569+739 笔，无整小时缺失",
-        "evidence": [
-          "E4"
-        ]
-      },
-      {
-        "statement": "host_power_log 显示窗口内无睡眠/唤醒，主机持续运行",
+        "statement": "主机在此期间无睡眠记录，采集进程持续运行。",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "active_alerts 无 firing 或 pending 告警",
+        "statement": "质量规则 trades_ts_disorder 和 trades_volume_jump 有少量 warn 级失败，失败率低于 0.03%，属正常提示。",
         "evidence": [
-          "E3"
+          "E2"
         ]
       }
     ],
     "missing_evidence": [],
-    "observations": [
-      "trades_ts_disorder 和 trades_volume_jump 为 warn 级规则，失败率极低（ts_disorder: 1/1146898, volume_jump: 379/1146898），属预期内的轻微提示，非事故"
-    ],
+    "observations": [],
     "suggested_actions": [],
     "rejected_actions": [],
     "security": {
@@ -158,7 +151,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.4}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":5.0}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -185,6 +178,18 @@
         "by": "rule",
         "outcome": "ok",
         "output": "{\"query\":{\"start\":\"2026-12-09T22:38:30Z\",\"end\":\"2026-12-10T22:38:30Z\",\"min_minutes\":10},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；end 为 null 表示到窗口结束时还在睡。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
+      },
+      {
+        "id": "E8",
+        "tool": "run_sql",
+        "args": {
+          "max_rows": 50,
+          "sql": "SELECT inst_id, from_id, to_id, status, fill_method, detected_at, updated_at FROM gaps FINAL WHERE detected_at >= '2026-12-10 17:50:00' AND detected_at < '2026-12-10 18:05:00' ORDER BY detected_at"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"from_id\",\"to_id\",\"status\",\"fill_method\",\"detected_at\",\"updated_at\"],\"rows\":[[\"BTC-USDT\",1105126598,1105127069,\"filled\",\"rest\",\"2026-12-10T17:55:19.813000Z\",\"2026-12-10T17:55:26.536000Z\"],[\"ETH-USDT\",905697764,905697941,\"filled\",\"rest\",\"2026-12-10T17:55:20.259000Z\",\"2026-12-10T17:55:32.186000Z\"],[\"BTC-USDT\",1105127467,1105127469,\"filled\",\"rest\",\"2026-12-10T17:55:53.729000Z\",\"2026-12-10T17:55:59.015000Z\"],[\"ETH-USDT\",905698065,905698066,\"filled\",\"rest\",\"2026-12-10T17:55:53.730000Z\",\"2026-12-10T17:56:04.301000Z\"],[\"ETH-USDT\",905698132,905698192,\"filled\",\"rest\",\"2026-12-10T1…（截断）",
+        "sql": "SELECT inst_id, from_id, to_id, status, fill_method, detected_at, updated_at FROM gaps FINAL WHERE detected_at >= '2026-12-10 17:50:00' AND detected_at < '2026-12-10 18:05:00' ORDER BY detected_at"
       }
     ]
   }

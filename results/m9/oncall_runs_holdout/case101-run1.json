@@ -5,7 +5,7 @@
     "day": null,
     "question": "12-10 17:55 前后采集器的两条 WebSocket 连接各断了一次，丢数据了吗？需要处理吗？",
     "now": "2026-12-10T22:38:30Z",
-    "started_at": "2026-12-11T21:58:08Z",
+    "started_at": "2026-12-11T23:08:09Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,11 +40,11 @@
     "error": null,
     "usage": {
       "model_calls": 1,
-      "prompt_tokens": 10040,
-      "completion_tokens": 1130,
-      "total_tokens": 11170,
-      "cost_yuan": 0.002912,
-      "seconds": 12.39,
+      "prompt_tokens": 10038,
+      "completion_tokens": 2923,
+      "total_tokens": 12961,
+      "cost_yuan": 0.004346,
+      "seconds": 27.59,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -59,36 +59,36 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "12-10 17:55 前后的两次 WebSocket 断连是注入的测试故障（fault_injected），非真实网络问题。断连时间仅约 1 秒，未造成数据丢失：无未补齐断档（[E5]），该时段成交数据完整（[E4]），主机未睡眠（[E7]），无活跃告警（[E3]）。无需处理。",
+    "summary": "12-10 17:55 前后 BTC-USDT 和 ETH-USDT 的两条 WebSocket 链路各断了一次，但为测试注入的故障（fault_injected），断开后约 1-2 秒即恢复。成交数据完整，无断档遗留，对账通过，无需处理。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "17:55:52 business 连接被 fault_kill_ws 杀死并断开，17:55:53 即恢复；17:56:17 public 连接也被 fault_kill_ws 杀死并断开。两次均为注入故障，非真实网络异常。",
+        "statement": "两条 WebSocket 链路在 17:55:52Z 至 17:56:17Z 期间因 fault_injected 断开，随后 recovered，数据采集未中断",
         "evidence": [
           "E6"
         ]
       },
       {
-        "statement": "gaps 表中无未补齐断档（status != 'filled' 的记录数为 0），说明断连期间没有产生需要后续补齐的成交缺口。",
-        "evidence": [
-          "E5"
-        ]
-      },
-      {
-        "statement": "17:00-18:00 UTC 时段 BTC-USDT 有 1569 笔、ETH-USDT 有 739 笔 ws 成交，数据连续。",
+        "statement": "17:00 和 18:00 UTC 小时的 ws 成交笔数正常（BTC: 1569→13573, ETH: 739→7340），无数据缺失",
         "evidence": [
           "E4"
         ]
       },
       {
-        "statement": "主机在该时段无睡眠记录，采集进程持续运行。",
+        "statement": "gaps 表中无未补齐的断档",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "statement": "主机未睡眠，采集进程持续运行",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "当前无 firing 或 pending 告警。",
+        "statement": "当前无告警触发",
         "evidence": [
           "E3"
         ]
@@ -156,7 +156,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.8}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.2}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
