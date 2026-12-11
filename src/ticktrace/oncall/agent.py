@@ -173,6 +173,27 @@ class Outcome:
     error: str | None = None
 
 
+def _history_copy(message: dict[str, Any]) -> dict[str, Any]:
+    """放回对话历史的 assistant 消息：工具调用参数不是合法 JSON 时换成合法的占位。
+
+    百炼接口会校验历史里每个 function.arguments 是否为 JSON，原样重发会让下一次请求直接 400。
+    原始参数仍记在轨迹里，对这次调用的回复（bad_json 等）照常告诉模型。
+    """
+    calls = message.get("tool_calls")
+    if not calls:
+        return message
+    fixed = []
+    for c in calls:
+        raw = (c.get("function") or {}).get("arguments") or ""
+        try:
+            json.loads(raw or "{}")
+            fixed.append(c)
+        except ValueError:
+            args = json.dumps({"invalid_arguments": raw[:500]}, ensure_ascii=False)
+            fixed.append({**c, "function": {**c["function"], "arguments": args}})
+    return {**message, "tool_calls": fixed}
+
+
 def _tool_msg(call_id: str, content: str) -> dict[str, Any]:
     return {"role": "tool", "tool_call_id": call_id, "content": content}
 
@@ -243,7 +264,7 @@ async def run_agent(
                 "message": res.message,
             }
         )
-        messages.append(res.message)
+        messages.append(_history_copy(res.message))
         return res.message
 
     def limit_reached() -> str | None:

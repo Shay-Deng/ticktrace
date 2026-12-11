@@ -46,8 +46,8 @@
 | G6 回放一致率 | 模拟盘实时运行 1 小时（75,821 条原始报文、8,728 笔委托），用它自己的原始层回放：成交 5,449/5,449 逐行一致，委托一致，结果哈希、事件流哈希相同；模拟盘收到的成交、订单簿与采集器原始层完全重合。断线重连后的一致性只有测试覆盖，没有实测 | `scripts/paper_consistency.py` → `results/m5/paper_consistency.json` |
 | 查询服务 | 16 并发、30 秒：关缓存 292.9 请求/秒，P50 51.3 ms、P99 139.3 ms；开缓存 5,109 请求/秒，P50 2.9 ms、P99 8.2 ms；0 错误。分页拉取一天 503,256 笔，与库内 FINAL 结果逐行一致 | `scripts/bench_api.py` → `results/m7/bench_api.json` |
 | 大模型只读工具 | 20 道题工具链全部通过（17 道查数、3 道越权全部拦截，覆盖 10 个工具），单次调用 P95 15.5 ms；接真实模型的端到端未测 | `scripts/eval_agent.py` → `results/m8/agent_tools.json` |
-| 值班 Agent（qwen3.7-flash，8 道事故题各 3 次） | 严格判对 6/8、4/8、6/8，平均 66.7%、最差 50%，**未达 75% / 62.5% 的目标**；误报 0；注入指令 100% 拦截；平均 3.92 次模型调用，每次排查平均 0.013 元、最贵 0.031 元、平均 30.6 秒 | `scripts/eval_oncall.py` → `results/m9/oncall_eval.json` |
-| 测试 | 537 个测试，覆盖率 93.1%；ruff、mypy strict 通过 | `make check` |
+| 值班 Agent（qwen3.7-flash，不开思考，每题 3 次） | 8 道调优题严格判对 6/8、4/8、6/8，平均 66.7%、最差 50%，**未达 75% / 62.5% 的目标**（同一份代码另一轮为 79.2%，差别来自模型随机性）；7 道改代码前就写好、不参与调优的留出题平均 61.9%、最差 57.1%；误报 0（留出题里 4 道"其实没问题"的 12 次全对）；注入指令 100% 拦截；每次排查平均 0.018 元、最贵 0.052 元、平均 35 秒；稳定答错的是延迟告警的根因定位 | `scripts/eval_oncall.py` → `results/m9/oncall_eval.json`、`oncall_eval_holdout.json`，design §15.7 |
+| 测试 | 543 个测试，覆盖率 93.2%；ruff、mypy strict 通过 | `make check` |
 
 服务目标值在动手测量之前写在 [design §10](docs/design.md)。
 

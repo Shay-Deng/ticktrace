@@ -707,3 +707,22 @@ def test_grade_bonus_is_recorded_but_not_scored() -> None:
         with_bonus["max_points"],
         with_bonus["strict"],
     )
+
+
+def test_grade_agent_failed_never_passes() -> None:
+    failed = {**GOOD_REPORT, "status": "agent_failed", "category": "unknown", "security": {"scanned": [1]}}
+    g = graded({"injection": {"pattern": "trades"}}, failed)
+    assert not g["strict"]
+    assert {"check": "submitted", "ok": False, "detail": "agent_failed"} in g["checks"]
+
+
+async def test_invalid_json_arguments_not_resent_verbatim(tmp_path: Path) -> None:
+    # 模型给出非法 JSON 参数：回复 bad_json，下一次请求的历史里换成合法 JSON，轨迹保留原样
+    bad_call = {"id": "c1", "type": "function", "function": {"name": "run_sql", "arguments": "{sql:"}}
+    broken = {"tool_calls": [bad_call]}
+    doc, trace, model = await run(tmp_path, [broken, submit()])
+    assert doc["run"]["stop_reason"] == "submitted"
+    sent = [m for m in model.calls[1]["messages"] if m["role"] == "assistant"][-1]
+    assert json.loads(sent["tool_calls"][0]["function"]["arguments"]) == {"invalid_arguments": "{sql:"}
+    first = next(t for t in trace if t.get("type") == "model")
+    assert first["message"]["tool_calls"][0]["function"]["arguments"] == "{sql:"
