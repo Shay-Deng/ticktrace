@@ -1,0 +1,324 @@
+{
+ "generated_at": "2026-12-11T02:19:31+00:00",
+ "commit": "2418abb78bcd2611a2ec865977405338e52ed960",
+ "day": "2026-12-10",
+ "window_utc": [
+  "2026-12-09T16:00:00+00:00",
+  "2026-12-10T15:59:59.999000+00:00"
+ ],
+ "reconcile": [
+  {
+   "inst_id": "BTC-USDT",
+   "archive_count": 775407,
+   "db_count": 775407,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "15225.93625416",
+   "db_volume": "15225.93625416",
+   "archive_first": 1104311415,
+   "archive_last": 1105086821,
+   "db_first": 1104311415,
+   "db_last": 1105086821,
+   "missing": 775407,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[1104311415, 1105086821]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-11 02:19:13.709000"
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "archive_count": 344386,
+   "db_count": 344386,
+   "ws_count": 0,
+   "live_count": 0,
+   "archive_volume": "125253.295284",
+   "db_volume": "125253.295284",
+   "archive_first": 905337316,
+   "archive_last": 905681701,
+   "db_first": 905337316,
+   "db_last": 905681701,
+   "missing": 344386,
+   "extra": 0,
+   "mismatched": 0,
+   "missing_ranges": "{\"count\": 1, \"ranges\": [[905337316, 905681701]]}",
+   "ws_completeness": 0.0,
+   "live_completeness": 0.0,
+   "completeness": 1.0,
+   "passed": 1,
+   "checked_at": "2026-12-11 02:19:17.910000"
+  }
+ ],
+ "trades_by_day": [
+  {
+   "inst_id": "BTC-USDT",
+   "source": "archive",
+   "rows": 775407
+  },
+  {
+   "inst_id": "ETH-USDT",
+   "source": "archive",
+   "rows": 344386
+  }
+ ],
+ "quality": [
+  {
+   "rule": "ashare_adj_factor_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_adj_factor",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.missing_column",
+   "severity": "error",
+   "target": "ashare_adj_factor",
+   "checked": 264,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.null_value",
+   "severity": "error",
+   "target": "ashare_adj_factor",
+   "checked": 264,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.precision_loss",
+   "severity": "error",
+   "target": "ashare_adj_factor",
+   "checked": 264,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_factor_missing",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_duplicate_key",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_missing_column",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 18,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_null_value",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_price_jump",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_volume_jump",
+   "severity": "warn",
+   "target": "ashare_daily",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.missing_column",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 16820,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.null_value",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 16820,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ingest.precision_loss",
+   "severity": "error",
+   "target": "ashare_daily",
+   "checked": 16820,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_mismatch",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_missing_column",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 12,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_precision_loss",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "ashare_daily_adj_price_jump",
+   "severity": "error",
+   "target": "ashare_daily_adj",
+   "checked": 10,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_crossed",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_duplicate_key",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_missing_column",
+   "severity": "error",
+   "target": "book_l1",
+   "checked": 9,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_null_value",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "book_l1_ts_disorder",
+   "severity": "warn",
+   "target": "book_l1",
+   "checked": 0,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_duplicate_key",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_missing_column",
+   "severity": "error",
+   "target": "trades",
+   "checked": 14,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_null_value",
+   "severity": "error",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_price_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_seq_gap",
+   "severity": "error",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 0,
+   "passed": 1
+  },
+  {
+   "rule": "trades_ts_disorder",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 1,
+   "passed": 0
+  },
+  {
+   "rule": "trades_volume_jump",
+   "severity": "warn",
+   "target": "trades",
+   "checked": 1119793,
+   "failed": 319,
+   "passed": 0
+  }
+ ],
+ "window": {
+  "window": {
+   "since": "2026-12-09T16:00:00+00:00",
+   "until": "2026-12-10T15:59:59.999000+00:00"
+  },
+  "trades_by_source": {},
+  "gaps": [],
+  "book_checks": [],
+  "book_resyncs": {},
+  "clock_offset": {
+   "avg_offset_ms": 0.0,
+   "min_rtt_ms": 0.0,
+   "samples": 0
+  },
+  "latency_ms": [],
+  "connection_events": {},
+  "recovery_ms": {
+   "count": 0,
+   "p50": NaN,
+   "p99": NaN,
+   "max": 0.0
+  }
+ }
+}
