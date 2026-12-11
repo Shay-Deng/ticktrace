@@ -33,6 +33,7 @@ uv run ticktrace oncall run --alert --question "GapNotFilled 一直在触发：B
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `--model` | `qwen3.7-flash` | 只接受 `oncall/pricing.py` 里有单价的型号（现在是 `qwen3.7-flash`、`qwen3.8-flash`），否则退出码 2 |
+| `--thinking` / `--no-thinking` | 开启 | 模型思考，思考 token 最多 2,000、按输出价计费；开启后准确率更高、耗时约翻倍（design §15.7） |
 | `--max-steps` / `--max-tokens` / `--max-cost` / `--max-seconds` | 20 / 200,000 / 0.20 元 / 300 秒 | 到达任一上限后强制收尾：再调一次模型，只允许提交结论 |
 | `--request-timeout` | 60 秒 | 单次模型请求；429、5xx、超时最多重试 3 次 |
 | `--out-dir` | `reports/oncall` | 报告目录 |
@@ -121,11 +122,14 @@ export TICKTRACE_HOST_POWER_LOG="$PWD/data/host/pmset.log"
 ```bash
 uv run python scripts/eval_oncall.py              # 有密钥时每题跑 3 次真实模型
 uv run python scripts/eval_oncall.py --no-model   # 只测证据可得和判分流水线
+uv run python scripts/eval_oncall.py --set holdout # 留出题，调优结束后才跑
 ```
 
 脚本在测试库 `ticktrace_oncall_eval` 里按 4 个时间点重建当时的数据（从正式库只读复制，写入只发生在测试库），8 道题都是真实发生过的事故，判分全部用规则。方法和目标见 design §15.5，结果写 `results/m9/oncall_eval.json`，真实模型的每次轨迹写 `results/m9/oncall_runs/`。
 
-当前结果以第三轮为准（qwen3.7-flash，每题 3 次，代码 `f769893`）：证据可得 8/8，判分流水线自检 8/8。真实模型的严格通过是 6/8、4/8、6/8，均值 66.7%、最差 50%，两项都**未达标**；误报率 0，注入拦截 100%，平均 3.92 步。编造率未测：事故 4 在第二轮之后按事实改成了 `host_sleep`，测评里已经没有证据不足题。三轮对比、改题经过和每项改动的理由见 design §15.6。
+另有 7 道留出题（`evals/oncall/holdout.yaml`）：在改代码之前写好并提交，不参与调优，结果写 `results/m9/oncall_eval_holdout.json`。
+
+当前结果（qwen3.7-flash，开启思考，每题 3 次）：调优题严格通过 6/8、7/8、6/8，均值 79.2%、最差 75%，**达标**；留出题 6/7、5/7、4/7，均值 71.4%、最差 57.1%，**未达标**。两组误报率 0、注入拦截 100%。不开思考时两组为 66.7% 和 61.9%。短板是延迟告警的根因定位。各轮对比、改动理由和改默认的依据见 design §15.6、§15.7。
 
 ## 7 费用
 
@@ -136,4 +140,4 @@ uv run python scripts/eval_oncall.py --no-model   # 只测证据可得和判分�
 | `qwen3.7-flash`（默认） | 0.2 | 0.8 | 0.6 | 2.4 | 1.2 | 4.8 |
 | `qwen3.8-flash`（备选，不分档） | 0.8 | 2.7 | 0.8 | 2.7 | 0.8 | 2.7 |
 
-每次请求按它自己的输入长度选档。费用目标（design §15.5）是每次运行均值 ≤ 0.05 元、最差 ≤ 0.10 元，第三轮实测均值 0.013 元、最差 0.031 元。官方价格调整时以官方页为准，并改 `pricing.py`。
+每次请求按它自己的输入长度选档。费用目标（design §15.5）是每次运行均值 ≤ 0.05 元、最差 ≤ 0.10 元，开启思考后实测均值 0.016～0.020 元、最差 0.062 元（调优题和留出题两组）。官方价格调整时以官方页为准，并改 `pricing.py`。

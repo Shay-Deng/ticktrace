@@ -555,7 +555,12 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3, help="每题跑几次真实模型，默认 3")
     ap.add_argument("--cases", type=int, nargs="*", help="只跑这些题号")
     ap.add_argument("--no-model", action="store_true", help="不调用真实模型，只做证据可得和判分流水线自检")
-    ap.add_argument("--thinking", action="store_true", help="开启模型思考（默认关闭）")
+    ap.add_argument(
+        "--thinking",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="模型思考，默认开启，与 ticktrace oncall run 一致；--no-thinking 关闭",
+    )
     ap.add_argument(
         "--set",
         choices=("tune", "holdout"),

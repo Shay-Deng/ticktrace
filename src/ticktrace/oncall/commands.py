@@ -82,7 +82,10 @@ def register(sub: Any) -> None:
     run.add_argument("--question", help="值班人员的具体问题（可选）")
     run.add_argument("--model", default="qwen3.7-flash", help="百炼模型名，默认 qwen3.7-flash")
     run.add_argument(
-        "--thinking", action="store_true", help="开启模型思考（思考 token 按输出价计费，最多 2,000）"
+        "--thinking",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="模型思考，默认开启（思考 token 按输出价计费，最多 2,000；--no-thinking 关闭，design §15.7）",
     )
     run.add_argument("--out-dir", default=str(REPO_ROOT / "reports" / "oncall"), help="报告目录")
     run.add_argument("--max-steps", type=int, default=20, help="模型调用次数上限")
