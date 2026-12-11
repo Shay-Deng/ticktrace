@@ -415,11 +415,13 @@ def render_markdown(doc: dict[str, Any]) -> str:
             lines.append(f"- 证据 {h['evidence']} 里有指令性文字，未执行：“{_md_escape(h['excerpt'])}”")
         for n in sec["model_notes"]:
             lines.append(f"- 模型记录：{n}")
-    lines += ["", "## 证据", "", "| 编号 | 工具 | 参数 | 结果 |", "|---|---|---|---|"]
+    lines += ["", "## 证据", "", "| 编号 | 工具 | 参数 | 结果 | 关键输出（截断） |", "|---|---|---|---|---|"]
     for e in r["evidence"]:
         args = json.dumps(e["args"], ensure_ascii=False)
+        # 表格里只放前 200 个字符，换行和竖线转义；完整的截断输出在 .json 里
+        out = _md_escape(" ".join(str(e.get("output", "")).split()))[:200]
         lines.append(
-            f"| {e['id']} | {e['tool']}（{e['by']}） | `{_md_escape(args)[:300]}` | {e['outcome']} |"
+            f"| {e['id']} | {e['tool']}（{e['by']}） | `{_md_escape(args)[:300]}` | {e['outcome']} | {out} |"
         )
     lines += ["", "完整输出见同名 .json，逐步轨迹见 .trace.jsonl。", ""]
     return "\n".join(lines)
