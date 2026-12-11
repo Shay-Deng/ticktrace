@@ -213,13 +213,15 @@ WS 接收协程 ──(1) 写原始层──(2) 放入 Q1(上限 50,000)──�
 每天 UTC+8 10:00 运行（此时 T−1 的归档通常已经发布）。处理日期 D = 触发时刻（UTC+8）的前一天；手动触发可用参数 `day` 指定。
 
 ```
-resolve_day → reconcile(D) → gaps_scan(D) → candles(D) → daily_report(D)
+resolve_day → reconcile(D) → gaps_scan(D) → candles(D) ┐
+ashare_master → ashare_ingest → ashare_adjust           ┴→ quality(D) → latency(D) → daily_report(D)
 ```
 
 - `reconcile`（§7.4）包含下载归档、实时链路比对、用归档补齐缺口、OPTIMIZE、最终复核。对账要量的是实时链路自己做到了什么，所以先比对、后补齐，不再单设 `load_archive` 任务。归档未发布时下载返回 404，任务每 60 分钟重试，最多 12 次。
 - `gaps_scan`：归档补齐后复核，仍有断档则任务失败。
 - `daily_report` 的触发规则是 all_done：前面失败也照样出日报，日报里写明缺了哪部分。
-- 质量检查、延迟日表、A 股任务在并行分支合入后加入本 DAG。
+- `ashare_master`（§6.7）刷新证券主表、交易日历和当天有效的指数名单；`ashare_ingest` 的股票池是 2020 年以来出现过的全部沪深 300 成分股（`--from-index hs300`）。
+- `quality`、`latency`、`daily_report` 的触发规则都是 all_done：上游失败时仍检查已有数据并出日报。
 
 部署（实际实现，与最初设想的“挂载源码 `pip install -e`”不同）：
 - 自建镜像 `deploy/airflow/Dockerfile`，基于 `apache/airflow:3.4.0-python3.12`，把本项目用 uv 装进独立的虚拟环境 `/opt/ticktrace/venv`，不与 Airflow 自身依赖混装。镜像里没有 `.git`，构建时把代码版本写入环境变量 `TICKTRACE_GIT_COMMIT`，供日报和结果文件引用。
@@ -227,6 +229,43 @@ resolve_day → reconcile(D) → gaps_scan(D) → candles(D) → daily_report(D)
 - 各组件之间必须共用同一个 JWT 密钥，否则任务无法向 api-server 报告状态。密钥由 `make airflow-env` 生成到不入库的 `deploy/.env`。
 - 任务只调用 `ticktrace` 命令行，通过网络访问 ClickHouse，通过挂载的 `data/` 访问原始层。不用 `docker exec` 调用采集容器，调度器因此不依赖 Docker 套接字。默认重试 2 次，间隔 5 分钟。
 - 原始层清单用 flock 串行化追加。实测在 Docker Desktop 上，flock 在不同容器之间有效，在容器与宿主机进程之间无效。所以采集容器运行期间，会写原始层的命令（下载归档、REST 补档）必须在容器里执行（Airflow 任务满足这一点），不要在宿主机上执行。
+
+### §6.7 A 股证券主表与时点正确的股票池（`ticktrace ashare master|index|universe`）
+
+§6.5 的股票池是手选的 10 只现存股票。拿它做回测有两个偏差：**幸存者偏差**（只看到活到今天的股票，退市股缺席）和**前视偏差**（用今天才知道的名单去选过去的股票）。本节把"某一天能交易哪些股票、某个指数包含哪些股票"做成可查询、可追溯的数据。
+
+**数据源实测（2026-12-11，baostock 匿名登录）**
+
+| 接口 | 返回 | 单次耗时 |
+|---|---|---|
+| `query_stock_basic()` | 9,069 条：股票 5,568（在市 5,224、已退市 344）、指数、可转债、ETF。字段 `code, code_name, ipoDate, outDate, type, status` | 约 80 s |
+| `query_trade_dates(start, end)` | 交易日历，2020-01-01～2026-12-10 共 2,536 天，其中交易日 1,682 | 约 9 s |
+| `query_hs300_stocks / query_zz500_stocks / query_sz50_stocks(date)` | 该日期时点的成分股，`updateDate` 是这一版名单的日期 | 0.3～5 s |
+| `query_all_stock(day)` | 全市场当日快照，含当日简称（可看出 ST） | 约 40 s |
+
+`query_all_stock` 每天一次要 1,682 次、约 19 小时，不采用。因此历史简称和 ST 状态只对拉了日线的股票可得（日线自带 `isST`、`tradestatus`），主表里的简称是最新一版。
+
+**表**（迁移 `011_security_master.sql`）
+- `security_master_hist`：双时态。有效时间是 `ipo_date` / `out_date`；记录时间 `known_from` 是本系统从原始层收到这一版属性的时间。每次刷新只为属性有变化的代码追加一版，所以可以回答"站在某个时刻，当时知道的主表是什么样"。`ReplacingMergeTree`，`ORDER BY (code, known_from)`：同一个原始段重复导入，得到完全相同的行（G1）。
+- `index_members`：每行是一版名单中的一个成分，键 `(index_code, update_date, code)`；`observed_on` 是第一次查到这一版的查询日期。
+- `trade_calendar`：交易日历。
+- 原始层分组 `baostock/stock_basic`、`baostock/index_members`、`baostock/trade_dates`，写法与 §6.5 相同：先写原始段并封存，再从段中读回入库，批次记入 `ingest_batches`，可从原始层重建（G4）。
+
+**时点规则**
+- `listed_universe(D, known_at)`：取 `known_from ≤ known_at` 的最新一版属性，条件是"股票、`ipo_date ≤ D`、`out_date` 为空或 `out_date > D`"。`known_at` 默认是现在。
+- `index_members_asof(I, D)`：取 `update_date ≤ D` 的最新一版名单。如果 `updateDate` 比真实生效日晚，名单只会晚几天切换，不会用到未来信息。名单每周采样一次，周内的临时调整最多晚一周反映（已知偏差，记入实验结果）。
+- 取最新一版时用 `argMax(tuple(...), known_from)`，不逐列 `argMax`：ClickHouse 的聚合函数会跳过 NULL，逐列取会把新版本里"退市日期为空"错当成旧版本的值。
+
+**质量检查**（结果写 `dq_results`）
+- `master.out_before_ipo`：退市日早于上市日。
+- `master.delisted_without_out_date`：状态为退市但没有退市日期。
+- `index.snapshot_size`：沪深 300 必须 300 只、中证 500 必须 500 只、上证 50 必须 50 只。
+- `index.member_unknown`：成分股不在主表中，或在主表中不是股票。
+- `index.member_not_listed`：按主表，成分股在该版名单日期并不在市。
+
+**日线覆盖**：`ticktrace ashare ingest --from-index hs300` 拉取 2020-01-01 以来出现过的全部沪深 300 成分股（含后来被调出、退市的），复权和质量规则与 §6.5、§7 相同。
+
+**幸存者偏差实验**（`scripts/survivorship.py`）：同一个等权、月度调仓的组合，股票池分别用"今天的沪深 300 名单回看到 2020 年"和"每个调仓日当时的名单"，用后复权收盘价计算收益，两者之差就是名单带来的偏差。停牌股沿用最近一个收盘价；退市股按最后一个收盘价结算。结果写入 `results/m7/`。
 
 ## §7 数据质量
 
@@ -380,6 +419,7 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 | 重建一致 | 重建前后内容校验和与行数 | 完全一致 |
 | 回测确定性 | 两次运行的 `result_sha256` | 完全一致 |
 | 回放一致率 | 回放成交与模拟盘成交逐笔一致的比例（使用同一份原始层） | 100% |
+| 时点正确 | 股票池、成分股查询返回了查询时点之后才生效或才知道的信息（§6.7） | 0 次（性质测试） |
 
 ## §11 故障注入（M6）
 

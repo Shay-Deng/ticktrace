@@ -26,6 +26,9 @@ EXPECTED_TABLES = {
     "ashare_adj_factor",
     "ashare_daily_adj",
     "archive_stage",
+    "security_master_hist",
+    "index_members",
+    "trade_calendar",
 }
 
 

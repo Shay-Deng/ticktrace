@@ -1,7 +1,7 @@
 """每日作业 ticktrace_daily（design §6.6）：每天 10:00（UTC+8）处理前一交易日 D。
 
 对账（含下载归档、实时链路比对、归档补齐）→ 断档复核 → 1 分钟 K 线 ┐
-A 股增量拉取 → 复权计算与交叉验证（与上面并行）                     ┴→ 质量规则 → 延迟分位数 → 日报。
+证券主表与指数名单 → A 股增量拉取 → 复权计算与交叉验证（与上面并行） ┴→ 质量规则 → 延迟分位数 → 日报。
 OKX 日归档通常在 T+1 发布，未发布时对账任务失败并按间隔重试，最长等待约 12 小时。
 手动触发时可在参数 day 里指定交易日，留空则取触发时刻（UTC+8）的前一天。
 
@@ -57,10 +57,16 @@ def ticktrace_daily() -> None:
     def candles(day: str) -> str:
         return f"{TICKTRACE} derive candles --inst {INSTS} --start {day}"
 
-    # baostock 增量拉取：原始响应先写原始层，再入库
+    # 证券主表（含已退市）、交易日历、当天有效的指数名单（design §6.7）
+    @task.bash(retries=3, retry_delay=timedelta(minutes=30))
+    def ashare_master() -> str:
+        return f"{TICKTRACE} ashare master && {TICKTRACE} ashare index"
+
+    # baostock 增量拉取：股票池是 2020 年以来出现过的全部沪深 300 成分股（含调出、退市的），
+    # 原始响应先写原始层，再入库
     @task.bash(retries=3, retry_delay=timedelta(minutes=30))
     def ashare_ingest() -> str:
-        return f"{TICKTRACE} ashare ingest"
+        return f"{TICKTRACE} ashare ingest --from-index hs300"
 
     @task.bash
     def ashare_adjust() -> str:
@@ -83,7 +89,7 @@ def ticktrace_daily() -> None:
     day = resolve_day()
     q = quality(day)
     reconcile(day) >> gaps_scan(day) >> candles(day) >> q
-    ashare_ingest() >> ashare_adjust() >> q
+    ashare_master() >> ashare_ingest() >> ashare_adjust() >> q
     q >> latency(day) >> daily_report(day)
 
 

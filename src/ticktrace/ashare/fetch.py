@@ -55,6 +55,24 @@ class BaostockApi(Protocol):
 
     def query_adjust_factor(self, code: str, start_date: str, end_date: str) -> ResultLike: ...
 
+    def query_stock_basic(self) -> ResultLike: ...
+
+    def query_trade_dates(self, start_date: str, end_date: str) -> ResultLike: ...
+
+    def query_hs300_stocks(self, date: str) -> ResultLike: ...
+
+    def query_zz500_stocks(self, date: str) -> ResultLike: ...
+
+    def query_sz50_stocks(self, date: str) -> ResultLike: ...
+
+
+# 指数代号 → (baostock 接口名, 成分股数)，design §6.7
+INDEXES: dict[str, tuple[str, int]] = {
+    "hs300": ("query_hs300_stocks", 300),
+    "zz500": ("query_zz500_stocks", 500),
+    "sz50": ("query_sz50_stocks", 50),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Response:
@@ -144,6 +162,21 @@ class BaostockFetcher:
             "end_date": end,
         }
         return self._call(query, lambda: self.api.query_adjust_factor(code, FACTOR_START, end))
+
+    def stock_basic(self) -> Response:
+        """全部证券（含已退市）的基本资料，design §6.7。"""
+        return self._call({"api": "query_stock_basic"}, self.api.query_stock_basic)
+
+    def trade_dates(self, start: str, end: str) -> Response:
+        query = {"api": "query_trade_dates", "start_date": start, "end_date": end}
+        return self._call(query, lambda: self.api.query_trade_dates(start, end))
+
+    def index_members(self, index: str, day: str) -> Response:
+        """某日期时点的指数成分。index 为 INDEXES 的键。"""
+        api_name, _ = INDEXES[index]
+        fn: Callable[[str], ResultLike] = getattr(self.api, api_name)
+        query = {"api": api_name, "index": index, "date": day}
+        return self._call(query, lambda: fn(day))
 
     def _call(self, query: dict[str, str], fn: Callable[[], ResultLike]) -> Response:
         last_error = ""

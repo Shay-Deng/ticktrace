@@ -526,9 +526,15 @@ def ingest(
 
 
 def clear_standard_layer(client: Any) -> None:
-    """清空 A 股标准层和对应的批次记录，供从原始层整体重建（G4）。原始层不受影响。"""
-    client.command("TRUNCATE TABLE ashare_daily")
-    client.command("TRUNCATE TABLE ashare_adj_factor")
+    """清空 A 股标准层（含主表、成分、日历）和对应的批次记录，供从原始层整体重建（G4）。原始层不受影响。"""
+    for table in (
+        "ashare_daily",
+        "ashare_adj_factor",
+        "security_master_hist",
+        "index_members",
+        "trade_calendar",
+    ):
+        client.command(f"TRUNCATE TABLE {table}")
     client.command("DELETE FROM ingest_batches WHERE source = 'baostock'")
 
 

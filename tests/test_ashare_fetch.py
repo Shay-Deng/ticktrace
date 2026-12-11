@@ -66,6 +66,26 @@ class FakeApi:
         self.calls.append(("factor", args))
         return self._next()
 
+    def query_stock_basic(self) -> FakeResult:
+        self.calls.append(("stock_basic", ()))
+        return self._next()
+
+    def query_trade_dates(self, *args: Any) -> FakeResult:
+        self.calls.append(("trade_dates", args))
+        return self._next()
+
+    def query_hs300_stocks(self, *args: Any) -> FakeResult:
+        self.calls.append(("hs300", args))
+        return self._next()
+
+    def query_zz500_stocks(self, *args: Any) -> FakeResult:
+        self.calls.append(("zz500", args))
+        return self._next()
+
+    def query_sz50_stocks(self, *args: Any) -> FakeResult:
+        self.calls.append(("sz50", args))
+        return self._next()
+
 
 ROWS = [["2024-06-03", "sh.600000", "8.28"], ["2024-06-04", "sh.600000", "8.30"]]
 FIELDS = ["date", "code", "close"]
