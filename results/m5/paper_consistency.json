@@ -1,0 +1,100 @@
+{
+  "script": "scripts/paper_consistency.py",
+  "argv": [
+    "--seconds",
+    "3600",
+    "--collector-raw",
+    "data/raw"
+  ],
+  "run_at": "2026-12-11T16:49:12+00:00",
+  "git": {
+    "commit": "164c5a14a08173f5551fae40f0769e7e709705b2",
+    "dirty": false
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "verdict": "PASS",
+  "config": "config/paper_okx_mm.yaml",
+  "run_id": "paper_okx_mm-20261211T104857",
+  "seconds_requested": 3600.0,
+  "wall_seconds": 3600.357,
+  "event_span_seconds": 3599.44,
+  "sample": {
+    "raw_lines": 75821,
+    "book_msgs": 35865,
+    "trades": 39954,
+    "events": 104042,
+    "orders": 8728,
+    "fills": 5449,
+    "fills_by_reason": {
+      "BOOK_CROSS": 1766,
+      "CROSSED": 1478,
+      "QUEUE": 559,
+      "TAKER": 1646
+    }
+  },
+  "replay_consistency": {
+    "fill_rate": 1.0,
+    "fills_live": 5449,
+    "fills_replay": 5449,
+    "fills_matched": 5449,
+    "fills_rows_identical": 5449,
+    "first_divergence": null,
+    "orders_identical": true,
+    "result_sha256_equal": true,
+    "events_sha256_equal": true,
+    "result_sha256": "63bac427c048bed5685c2e26693c5469885297a3ae54cc6e7832ee0abaa4c071",
+    "events_sha256": "23729fb84dbe65db149ec2fdae70929ed585d76331c81c66c19e9acb3f955467",
+    "replay_events": 104042
+  },
+  "live": {
+    "book_status": {
+      "ok": 35865
+    },
+    "resync_requests": 0,
+    "recv_ns_adjusted": 0,
+    "queue_backlog_max": 129,
+    "ws": {
+      "public": {
+        "connects": 1,
+        "disconnects": 0
+      },
+      "business": {
+        "connects": 1,
+        "disconnects": 0
+      }
+    },
+    "conserved": true,
+    "final_equity": "100698.9650021185554000",
+    "fees_total": "210.7696463514446000"
+  },
+  "vs_collector": {
+    "exch_window_ms": [
+      1797004148348,
+      1797007727789
+    ],
+    "collector_segments": 10,
+    "trades": {
+      "paper": 39492,
+      "collector": 39492,
+      "both": 39492,
+      "only_paper": 0,
+      "only_collector": 0,
+      "paper_covers_collector": 1.0,
+      "collector_covers_paper": 1.0
+    },
+    "books": {
+      "paper": 35667,
+      "collector": 35667,
+      "both": 35667,
+      "only_paper": 0,
+      "only_collector": 0,
+      "paper_covers_collector": 1.0,
+      "collector_covers_paper": 1.0
+    }
+  }
+}

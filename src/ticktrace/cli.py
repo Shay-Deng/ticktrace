@@ -41,6 +41,7 @@ def _registrars() -> list[Callable[[argparse._SubParsersAction[argparse.Argument
     from ticktrace.api import commands as api_commands
     from ticktrace.ashare import commands as ashare_commands
     from ticktrace.backtest.cli import register as register_backtest
+    from ticktrace.backtest.cli import register_paper
     from ticktrace.pipeline import commands as pipeline_commands
     from ticktrace.quality import commands as quality_commands
 
@@ -49,6 +50,7 @@ def _registrars() -> list[Callable[[argparse._SubParsersAction[argparse.Argument
         ashare_commands.register,
         quality_commands.register,
         register_backtest,
+        register_paper,
         api_commands.register,
         agent_commands.register,
     ]

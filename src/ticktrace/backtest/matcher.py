@@ -22,7 +22,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
 from ticktrace.backtest.account import Account
@@ -79,6 +79,9 @@ class Matcher:
         # 统计：订单簿推送的检查结果、被忽略的撤单
         self.book_status: dict[str, int] = {}
         self.cancel_ignored = 0
+        # 订单簿失去同步时的通知 (标的, 状态)。回测不设置；实时模拟盘用它请求重新订阅（design §8.7），
+        # 回调不改变撮合状态，回放时不设置也得到同样的成交
+        self.on_unsynced: Callable[[str, str], None] | None = None
         self._max_fee = max(cfg.maker_fee_bps_e8, cfg.taker_fee_bps_e8, 0)
 
     # ---- 查询 ----
@@ -121,6 +124,8 @@ class Matcher:
         result = mk.book.apply(msg)
         key = result.status.value
         self.book_status[key] = self.book_status.get(key, 0) + 1
+        if not result.healthy and self.on_unsynced is not None:
+            self.on_unsynced(msg.inst_id, key)
         if msg.action is BookAction.SNAPSHOT:
             mk.taken.clear()
         else:

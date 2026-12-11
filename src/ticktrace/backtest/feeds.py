@@ -106,6 +106,50 @@ def _raw_key(x: RawLine) -> tuple[int, str, int, int]:
     return (x.recv_ns, x.conn, x.file_idx, x.offset)
 
 
+class RawDecoder:
+    """原始层一行 → 行情事件。``RawFeed``（回放）和模拟盘的 ``LiveFeed`` 共用这一份逻辑（G6），
+    保证两条路径对同一行报文产出完全相同的事件。"""
+
+    def __init__(self, insts: Iterable[str] | None, channels: Iterable[str]) -> None:
+        self.insts = frozenset(insts) if insts is not None else None
+        self.channels = frozenset(channels)
+        self.stats = FeedStats()
+
+    def events(self, line: RawLine) -> Iterator[MarketEvent]:
+        self.stats.lines += 1
+        # 先做便宜的频道筛选，避免解析不需要的 books5 全量快照
+        channel = _peek_channel(line.msg)
+        if channel is not None and channel not in self.channels:
+            self.stats.skip(f"channel:{channel}")
+            return
+        lineage = Lineage(Source.WS, line.conn, line.raw_file, line.offset)
+        parsed = parse_ws(line.msg, line.recv_ns, lineage)
+        if isinstance(parsed, Control):
+            self.stats.skip(f"control:{parsed.kind}")
+            return
+        if isinstance(parsed, BookMsg):
+            if parsed.channel not in self.channels:
+                self.stats.skip(f"channel:{parsed.channel}")
+                return
+            if self.insts is not None and parsed.inst_id not in self.insts:
+                self.stats.skip("inst")
+                return
+            self.stats.books += 1
+            self.stats.seen(line.recv_ns)
+            yield BookEvent(line.recv_ns, parsed)
+            return
+        for trade in parsed:
+            if self.insts is not None and trade.inst_id not in self.insts:
+                self.stats.skip("inst")
+                continue
+            self.stats.trades += 1
+            self.stats.seen(line.recv_ns)
+            yield TradeEvent(line.recv_ns, trade)
+
+
+DEFAULT_CHANNELS = ("books", "trades-all")
+
+
 class RawFeed:
     """从原始层重放 OKX WebSocket 报文。
 
@@ -118,7 +162,7 @@ class RawFeed:
         self,
         paths: Sequence[Path],
         insts: Iterable[str] | None = None,
-        channels: Iterable[str] = ("books", "trades-all"),
+        channels: Iterable[str] = DEFAULT_CHANNELS,
         root: Path | None = None,
     ) -> None:
         self.paths = [Path(p) for p in paths]
@@ -134,37 +178,10 @@ class RawFeed:
         return heapq.merge(*per_file, key=_raw_key)
 
     def __iter__(self) -> Iterator[MarketEvent]:
-        self.stats = FeedStats()
+        decoder = RawDecoder(self.insts, self.channels)
+        self.stats = decoder.stats
         for line in self._lines():
-            self.stats.lines += 1
-            # 先做便宜的频道筛选，避免解析不需要的 books5 全量快照
-            channel = _peek_channel(line.msg)
-            if channel is not None and channel not in self.channels:
-                self.stats.skip(f"channel:{channel}")
-                continue
-            lineage = Lineage(Source.WS, line.conn, line.raw_file, line.offset)
-            parsed = parse_ws(line.msg, line.recv_ns, lineage)
-            if isinstance(parsed, Control):
-                self.stats.skip(f"control:{parsed.kind}")
-                continue
-            if isinstance(parsed, BookMsg):
-                if parsed.channel not in self.channels:
-                    self.stats.skip(f"channel:{parsed.channel}")
-                    continue
-                if self.insts is not None and parsed.inst_id not in self.insts:
-                    self.stats.skip("inst")
-                    continue
-                self.stats.books += 1
-                self.stats.seen(line.recv_ns)
-                yield BookEvent(line.recv_ns, parsed)
-                continue
-            for trade in parsed:
-                if self.insts is not None and trade.inst_id not in self.insts:
-                    self.stats.skip("inst")
-                    continue
-                self.stats.trades += 1
-                self.stats.seen(line.recv_ns)
-                yield TradeEvent(line.recv_ns, trade)
+            yield from decoder.events(line)
 
     def describe(self) -> dict[str, Any]:
         return {
