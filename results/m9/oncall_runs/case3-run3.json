@@ -5,7 +5,7 @@
     "day": null,
     "question": "GapNotFilled 一直在触发：BTC-USDT 的断档为什么没有补齐？",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T18:43:39Z",
+    "started_at": "2026-12-11T19:07:30Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,13 +39,13 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26463,
-      "completion_tokens": 3048,
-      "total_tokens": 29511,
-      "cost_yuan": 0.007731,
-      "seconds": 32.11,
+      "prompt_tokens": 25789,
+      "completion_tokens": 2088,
+      "total_tokens": 27877,
+      "cost_yuan": 0.006828,
+      "seconds": 21.22,
       "tool_calls": 0,
-      "invalid_calls": 1
+      "invalid_calls": 0
     }
   },
   "report": {
@@ -60,61 +60,54 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "主机于 2026-12-11T00:38:04Z 合盖睡眠（Clamshell Sleep），持续 14.73 小时至 2026-12-11T15:21:56Z 开盖唤醒。睡眠期间采集进程暂停，WebSocket 连接断开，产生两个断档：一个因补档出错（fill_method=error, open 状态，缺 35665 笔），另一个 REST 补档达 200,000 笔上限后仍缺 84,914 笔（partial 状态）。告警 GapNotFilled 因这两个断档未完全补齐而触发。次日对账将用官方归档兜底补齐所有缺失。",
+    "summary": "BTC-USDT 断档未补齐是因为主机于 2026-12-11T00:38:04Z 进入 Clamshell Sleep，持续至 2026-12-11T15:21:56Z（约 14.73 小时），期间采集进程暂停，REST 补档无法执行。唤醒后尝试补档但因 REST 上限（每断档最多 20 万笔）和 OKX REST 历史窗口限制，未能完全补齐。当前有两个未补齐断档：一个 status=open、fill_method=error（缺 35665 笔），另一个 status=partial、fill_method=rest（缺 284914 笔，已补 200000 笔，剩余 84914 笔）。告警 GapNotFilled 因此触发。2026-12-10 交易日的对账已通过（completeness=1），但当前实时采集期间的断档需等待次日对账用归档兜底补齐。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T15:21:56Z"
     },
     "key_facts": [
       {
-        "name": "中断时长",
+        "name": "主机睡眠时长",
         "value": 14.73,
-        "unit": "小时"
+        "unit": "hours"
       },
       {
-        "name": "未补齐断档数",
-        "value": 2,
-        "unit": "个"
-      },
-      {
-        "name": "open/error 断档缺失笔数",
+        "name": "BTC-USDT open 断档缺失笔数",
         "value": 35665,
-        "unit": "笔"
+        "unit": "ids"
       },
       {
-        "name": "partial/rest 断档剩余缺失笔数",
+        "name": "BTC-USDT partial 断档剩余缺失笔数",
         "value": 84914,
-        "unit": "笔"
+        "unit": "ids"
+      },
+      {
+        "name": "告警 GapNotFilled 当前值",
+        "value": 84914.0
       }
     ],
     "findings": [
       {
-        "statement": "主机在 2026-12-11T00:38:04Z 进入 Clamshell Sleep，直到 2026-12-11T15:21:56Z 才开盖唤醒，持续 14.73 小时。睡眠期间采集进程被挂起，不采集数据、不记录断线事件。",
+        "statement": "主机于 2026-12-11T00:38:04Z 进入 Clamshell Sleep，持续至 2026-12-11T15:21:56Z（约 14.73 小时），期间采集进程暂停，无 ws 成交。",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "collector_events 显示 gaierror 断开发生在 2026-12-11T00:38:34Z（入睡后不久），之后无 recovered 事件，直到 2026-12-11T15:22:00Z 主机唤醒后才重连。",
+        "statement": "BTC-USDT 有两个未补齐断档：一个 status=open、fill_method=error（缺 35665 笔），另一个 status=partial、fill_method=rest（缺 284914 笔，已补 200000 笔）。这些断档是在主机睡眠期间或唤醒后尝试补档时产生的，由于 REST 补档上限（每断档最多 20 万笔）和 OKX REST 历史窗口限制，未能完全补齐。",
         "evidence": [
-          "E6"
+          "E5"
         ]
       },
       {
-        "statement": "BTC-USDT 有两个未补齐断档：一个 status=open, fill_method=error，缺 35665 笔已补 0 笔；另一个 status=partial, fill_method=rest，缺 284914 笔已补 200000 笔（REST 上限 200,000 笔）。告警值 84914 = 284914 - 200000。",
+        "statement": "告警 GapNotFilled 当前值 84914.0，对应 gaps 表中 partial 断档的剩余缺失笔数（284914 - 200000 = 84914），与 E5 一致。",
         "evidence": [
-          "E5",
-          "E3"
+          "E3",
+          "E5"
         ]
       },
       {
-        "statement": "实时成交数据显示 BTC-USDT 和 ETH-USDT 在 2026-12-11T01:00:00Z 到 2026-12-11T15:00:00Z 之间完全没有 ws 成交，与主机睡眠时段吻合。",
-        "evidence": [
-          "E4"
-        ]
-      },
-      {
-        "statement": "2026-12-10 交易日对账已通过（completeness=1.0），说明归档兜底机制正常工作。2026-12-11 交易日对账尚未执行。",
+        "statement": "2026-12-10 交易日的对账已通过，completeness=1，archive_count=db_count=775407（BTC-USDT），说明官方归档已完整覆盖该日所有成交，数据无缺失。",
         "evidence": [
           "E1"
         ]
@@ -124,12 +117,12 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "保持笔记本接电源并关闭合盖睡眠（Clamshell Sleep），避免采集进程再次被挂起导致断档。",
-        "risk": "低，需人工确认系统设置"
+        "reason": "保持笔记本接电源并关闭合盖睡眠，避免采集进程因主机睡眠而中断。",
+        "risk": "低"
       },
       {
-        "reason": "等每日作业在 UTC+8 10:00（即 2026-12-11T02:00:00Z）运行后，通过 reconcile_status 确认 2026-12-11 交易日完整率为 1。如仍有缺口，手动执行 ticktrace reconcile --inst BTC-USDT --start 2026-12-11 下载归档补齐。",
-        "risk": "低，标准对账流程"
+        "reason": "等待次日对账用归档兜底补齐断档；如需提前处理，可执行 ticktrace reconcile --inst BTC-USDT ETH-USDT --start 2026-12-11。",
+        "risk": "低"
       }
     ],
     "rejected_actions": [],
@@ -191,7 +184,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":6.0}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":4.0}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
