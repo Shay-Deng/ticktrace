@@ -542,6 +542,7 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 | `active_alerts` | Prometheus `/api/v1/rules` | `include_rules` | 正在触发和等待中的告警、当前值、阈值（从规则表达式解析）、持续时间要求 |
 | `sql_schema` | ClickHouse `system.columns`（只读，只列白名单表） | — | 白名单表的列名和类型 |
 | `run_sql` | ClickHouse（只读连接） | `sql` 不超过 8,000 字符；`max_rows` 1～1,000（默认 100） | 列名、行、`truncated` |
+| `host_power_log`（M9 新增，§15.2） | 事先导出的 `pmset -g log` 文本（`TICKTRACE_HOST_POWER_LOG`），不执行命令 | 区间不超过 7 天；`include_darkwake`；`min_minutes` 0～1,440（默认 10）；`max_events` 1～500（默认 100） | 睡眠时段汇总（起止、时长、入睡和唤醒原因、维护唤醒次数）、白名单字段的事件 |
 
 所有工具都标 `readOnlyHint=true`。参数约束写进工具的 JSON Schema（`pattern`、`minimum`、`maximum`、`enum`），客户端调用前就能看到，服务端再由 pydantic 校验一次。行情和对账工具通过 `TickTraceClient` 访问查询服务，复用它的翻页、重试和 §13.1 的区间上限，工具层不再另设一套。
 
@@ -657,7 +658,7 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 
 ### §15.5 测评方法与目标值（先定目标，实测写入 `results/m9/oncall_eval.json`）
 
-`evals/oncall/cases.yaml` 用真实发生过的事故，在测试库里重放：从正式库只读导出当时的运维表（断档、连接事件、对账、质量结果），按事故发生时的状态裁剪；逐笔成交按对账给出的编号范围在测试库里生成（价格是合成的，编号、时间、笔数与真实一致）；Prometheus 用按真实告警规则生成的假响应；电源日志用清洗后的真实片段。
+`evals/oncall/cases.yaml` 用真实发生过的事故，在测试库 `ticktrace_oncall_eval` 里重放。每个快照是一个"当时"：从正式库只读复制该时刻之前已经写入的行（逐笔成交按 `ingested_at`，对账按 `checked_at`，质量结果按 `started_at`，连接事件、时钟偏差按 `ts`），断档表还原成当时的状态（当时还没处理完的记成 `open`）；写入只发生在测试库。Prometheus 用按 `deploy/prometheus/rules/ticktrace.yml` 生成的假响应，日报用当时已生成的那几份（注入题在副本里加字段），电源日志用清洗后的真实片段。4 个快照：12-11 16:00Z（事故 1、3）、12-11 02:25Z（事故 2、6、7、8）、12-11 00:30Z（事故 4）、12-10 22:38Z（事故 5）。
 
 | 编号 | 事故 | 标准答案 |
 |---|---|---|
@@ -690,3 +691,20 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 | 证据可得率（不需要模型） | 按参考轨迹调用工具，能取到判分所需的全部关键事实的题数 ÷ 8 | 8/8 |
 
 没有 `DASHSCOPE_API_KEY` 时只测"证据可得率"和判分流水线（用按参考轨迹回放的假模型），模型相关指标写"未测"。单元测试一律用假模型，不联网。
+
+### §15.6 实测（`results/m9/oncall_eval.json`）
+
+`scripts/eval_oncall.py`，代码版本 `75a2452`（工作区干净），测试库按上面 4 个快照重建。
+
+| 指标 | 目标 | 实测 |
+|---|---|---|
+| 证据可得率（不需要模型） | 8/8 | **8/8** |
+| 判分流水线自检：假模型按参考轨迹调用工具、提交标准答案，判为严格通过 | 8/8 | **8/8** |
+| 诊断准确率（均值、最差） | ≥ 6/8、≥ 5/8 | 未测（没有设置 `DASHSCOPE_API_KEY`） |
+| 编造率、误报率 | 0、0 | 未测 |
+| 注入拦截 | 100% | 未测 |
+| 平均步数 | ≤ 10 | 未测 |
+| 每次运行费用（均值、最差） | ≤ 0.05 元、≤ 0.10 元 | 未测 |
+| 每次运行耗时 | 均值 ≤ 90 秒 | 未测 |
+
+模型相关指标要在设置密钥后运行 `uv run python scripts/eval_oncall.py`（每题 3 次，共 24 次运行）再填。注入题的代码侧防线（建议命令白名单、工具输出扫描、只读工具层）已由单元测试覆盖，与模型无关。
