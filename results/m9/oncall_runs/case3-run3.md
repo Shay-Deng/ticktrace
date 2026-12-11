@@ -1,7 +1,7 @@
 # 值班报告 case3-run3
 
-- 触发：alert；交易日（UTC+8）：—；时间：2026-12-11T19:07:30Z
-- 模型：qwen3.7-flash；模型调用 2 次；token 输入 25,789、输出 2,088；费用 0.0068 元；耗时 21.2 秒；结束原因：submitted
+- 触发：alert；交易日（UTC+8）：—；时间：2026-12-11T21:18:54Z
+- 模型：qwen3.7-flash；模型调用 2 次；token 输入 26,343、输出 2,258；费用 0.0071 元；耗时 25.0 秒；结束原因：submitted
 
 ## 结论
 
@@ -9,28 +9,28 @@
 - 严重度：**warning**（规则 warning，模型 warning）
 - 影响时段（UTC）：2026-12-11T00:38:04Z → 2026-12-11T15:21:56Z
 
-BTC-USDT 断档未补齐是因为主机于 2026-12-11T00:38:04Z 进入 Clamshell Sleep，持续至 2026-12-11T15:21:56Z（约 14.73 小时），期间采集进程暂停，REST 补档无法执行。唤醒后尝试补档但因 REST 上限（每断档最多 20 万笔）和 OKX REST 历史窗口限制，未能完全补齐。当前有两个未补齐断档：一个 status=open、fill_method=error（缺 35665 笔），另一个 status=partial、fill_method=rest（缺 284914 笔，已补 200000 笔，剩余 84914 笔）。告警 GapNotFilled 因此触发。2026-12-10 交易日的对账已通过（completeness=1），但当前实时采集期间的断档需等待次日对账用归档兜底补齐。
+BTC-USDT 有两个未补齐的断档（open/error 和 partial/rest），原因是主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，采集进程暂停运行。虽然次日对账已通过（completeness=1.0）用归档兜底补齐了缺失，但实时链路 gaps 表仍未更新为 filled 状态，GapNotFilled 告警持续触发。这是主机睡眠导致的预期内事故，对账已兜底，无需额外处理。
 
 ## 关键数字
 
 | 项 | 值 | 证据 |
 |---|---|---|
-| 主机睡眠时长 | 14.73 hours |  |
-| BTC-USDT open 断档缺失笔数 | 35665 ids |  |
-| BTC-USDT partial 断档剩余缺失笔数 | 84914 ids |  |
-| 告警 GapNotFilled 当前值 | 84914.0 |  |
+| 断档数量 | 2 个 |  |
+| 未补编号总数 | 320579 笔 |  |
+| 主机睡眠时长 | 14.73 小时 |  |
+| 对账完整率 | 1.0 |  |
 
 ## 发现
 
-- 主机于 2026-12-11T00:38:04Z 进入 Clamshell Sleep，持续至 2026-12-11T15:21:56Z（约 14.73 小时），期间采集进程暂停，无 ws 成交。 〔E7〕
-- BTC-USDT 有两个未补齐断档：一个 status=open、fill_method=error（缺 35665 笔），另一个 status=partial、fill_method=rest（缺 284914 笔，已补 200000 笔）。这些断档是在主机睡眠期间或唤醒后尝试补档时产生的，由于 REST 补档上限（每断档最多 20 万笔）和 OKX REST 历史窗口限制，未能完全补齐。 〔E5〕
-- 告警 GapNotFilled 当前值 84914.0，对应 gaps 表中 partial 断档的剩余缺失笔数（284914 - 200000 = 84914），与 E5 一致。 〔E3, E5〕
-- 2026-12-10 交易日的对账已通过，completeness=1，archive_count=db_count=775407（BTC-USDT），说明官方归档已完整覆盖该日所有成交，数据无缺失。 〔E1〕
+- BTC-USDT 有两个未补齐的断档：一个 status=open/fill_method=error（缺 35665 编号，已补 0 笔），一个 status=partial/fill_method=rest（缺 284914 编号，已补 200000 笔达到 REST 上限） 〔E5〕
+- 主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，采集进程暂停 〔E7〕
+- BTC-USDT 和 ETH-USDT 在主机睡眠期间（01:00-15:00 UTC）没有 ws 成交，与睡眠时段吻合 〔E4〕
+- 2026-12-10 对账已通过，completeness=1.0，断档已由归档兜底补齐 〔E1〕
+- GapNotFilled 告警正在触发，value=84914.0，标签 inst=BTC-USDT 〔E3〕
 
 ## 建议操作（只是建议，需人工确认后执行）
 
-- 保持笔记本接电源并关闭合盖睡眠，避免采集进程因主机睡眠而中断。（风险：低）
-- 等待次日对账用归档兜底补齐断档；如需提前处理，可执行 ticktrace reconcile --inst BTC-USDT ETH-USDT --start 2026-12-11。（风险：低）
+- 连续采集期间保持接电源并关闭合盖睡眠，避免主机睡眠导致采集中断（风险：低）
 
 ## 证据
 

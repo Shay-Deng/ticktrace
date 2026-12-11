@@ -5,7 +5,7 @@
     "day": "2026-12-10",
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T19:09:42Z",
+    "started_at": "2026-12-11T21:22:15Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -33,19 +33,20 @@
       "max_cost_yuan": 0.2,
       "max_seconds": 300.0,
       "max_consecutive_errors": 3,
-      "max_tool_chars": 6000
+      "max_tool_chars": 6000,
+      "max_reviews": 2
     },
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 2,
-      "prompt_tokens": 23019,
-      "completion_tokens": 1260,
-      "total_tokens": 24279,
-      "cost_yuan": 0.005612,
-      "seconds": 15.03,
+      "model_calls": 1,
+      "prompt_tokens": 11048,
+      "completion_tokens": 751,
+      "total_tokens": 11799,
+      "cost_yuan": 0.00281,
+      "seconds": 8.24,
       "tool_calls": 0,
-      "invalid_calls": 1
+      "invalid_calls": 0
     }
   },
   "report": {
@@ -58,14 +59,51 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "交易日 2026-12-10 数据完整，对账通过（completeness=1.0）。所有成交由 archive 来源补齐，ws_count=0 为采集进程上线前的预期状态。质量规则 trades_volume_jump 和 trades_ts_disorder 有少量 warn 级失败（失败率 <0.03%），属正常波动范围，非事故。",
+    "summary": "交易日 2026-12-10 数据完整，BTC-USDT 和 ETH-USDT 对账均通过（completeness=1.0），无断档未补齐，无采集中断。质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级提示，失败率分别为 0.0285% 和 0.0001%，属正常范围。当前无活跃告警。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "质量规则 trades_volume_jump (319/1119793) 和 trades_ts_disorder (1/1119793) 失败，但均为 warn 级且失败率极低，属正常观察项。",
+        "statement": "BTC-USDT 和 ETH-USDT 对账通过，completeness=1.0",
+        "evidence": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "statement": "交易日内无未补齐的断档",
+        "evidence": [
+          "E6"
+        ]
+      },
+      {
+        "statement": "交易日内无采集中断事件",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "statement": "交易日内主机无睡眠记录",
+        "evidence": [
+          "E8"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump 失败率 0.0285%（warn 级，正常）",
         "evidence": [
           "E3"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_ts_disorder 失败率 0.0001%（warn 级，正常）",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "statement": "当前无活跃告警",
+        "evidence": [
+          "E4"
         ]
       }
     ],
@@ -129,7 +167,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":19.3}",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":17.2}",
         "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
@@ -153,7 +191,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.4}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.5}",
         "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 16:00:00' AND ts < '2026-12-10 16:00:00' GROUP BY kind, detail ORDER BY first_ts"
       },
       {

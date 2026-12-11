@@ -5,7 +5,7 @@
     "day": "2026-12-10",
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T19:10:29Z",
+    "started_at": "2026-12-11T21:22:38Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -33,17 +33,18 @@
       "max_cost_yuan": 0.2,
       "max_seconds": 300.0,
       "max_consecutive_errors": 3,
-      "max_tool_chars": 6000
+      "max_tool_chars": 6000,
+      "max_reviews": 2
     },
     "stop_reason": "submitted",
     "error": null,
     "usage": {
       "model_calls": 1,
       "prompt_tokens": 11048,
-      "completion_tokens": 1548,
-      "total_tokens": 12596,
-      "cost_yuan": 0.003448,
-      "seconds": 14.72,
+      "completion_tokens": 1199,
+      "total_tokens": 12247,
+      "cost_yuan": 0.003169,
+      "seconds": 11.23,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -58,51 +59,79 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "交易日 2026-12-10 数据完整，对账通过（BTC-USDT 和 ETH-USDT 完整率均为 100%）。所有成交由归档数据补齐（ws_count=0 是预期的，因实时采集于 2026-12-10T17:50 UTC 才启动）。质量规则 trades_volume_jump 失败率 0.0285%、trades_ts_disorder 失败率 0.0001%，均为 warn 级提示规则，失败率在手册说明的正常范围内。无断档、无采集中断、无活跃告警。",
+    "summary": "交易日 2026-12-10 数据完整，对账通过。ws_count 为 0 是预期的，因为采集进程从 2026-12-10 17:50 UTC 才开始运行，早于该交易日的采集窗口。质量规则 trades_volume_jump 和 trades_ts_disorder 失败率分别为 0.0285% 和 0.0001%，均为 warn 级提示，属于正常现象。",
     "window": null,
-    "key_facts": [],
-    "findings": [
+    "key_facts": [
       {
-        "statement": "对账通过，两个交易对完整率 100%",
+        "name": "对账完整率",
+        "value": 1.0,
         "evidence": [
           "E1",
           "E2"
         ]
       },
       {
-        "statement": "成交数据全部来自 archive 源，覆盖完整交易日窗口",
-        "evidence": [
-          "E5"
-        ]
-      },
-      {
-        "statement": "gaps 表无未处理断档",
-        "evidence": [
-          "E6"
-        ]
-      },
-      {
-        "statement": "collector_events 无异常事件，主机无睡眠",
-        "evidence": [
-          "E7",
-          "E8"
-        ]
-      },
-      {
-        "statement": "质量规则 trades_volume_jump 失败率 0.0285%（319/1119793），trades_ts_disorder 失败率 0.0001%（1/1119793），均为 warn 级正常波动",
+        "name": "trades_volume_jump 失败率",
+        "value": 0.0285,
+        "unit": "%",
         "evidence": [
           "E3"
         ]
       },
       {
-        "statement": "当前无活跃告警",
+        "name": "trades_ts_disorder 失败率",
+        "value": 0.0001,
+        "unit": "%",
         "evidence": [
-          "E4"
+          "E3"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "statement": "对账通过，数据完整",
+        "evidence": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "statement": "ws_count 为 0 是预期的，因为采集进程尚未开始",
+        "evidence": [
+          "E1",
+          "E5"
+        ]
+      },
+      {
+        "statement": "质量规则失败率低，属于 warn 级正常提示",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "statement": "没有未处理的断档",
+        "evidence": [
+          "E6"
+        ]
+      },
+      {
+        "statement": "没有 collector_events 记录",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "statement": "主机没有睡眠",
+        "evidence": [
+          "E8"
         ]
       }
     ],
     "missing_evidence": [],
-    "observations": [],
+    "observations": [
+      "质量规则 trades_volume_jump 和 trades_ts_disorder 是 warn 级提示规则，每天有万分之几的失败是正常的",
+      "采集进程从 2026-12-10 17:50 UTC 开始运行，之前的交易日只有归档数据"
+    ],
     "suggested_actions": [],
     "rejected_actions": [],
     "security": {
@@ -161,7 +190,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":16.9}",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":20.4}",
         "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
@@ -173,7 +202,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.2}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.5}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-09 16:00:00' AND detected_at < '2026-12-10 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -185,7 +214,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.4}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.5}",
         "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 16:00:00' AND ts < '2026-12-10 16:00:00' GROUP BY kind, detail ORDER BY first_ts"
       },
       {
