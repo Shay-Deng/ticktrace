@@ -1,5 +1,6 @@
 # 行情数据、原始层、运行产物（体积大，不进仓库）
 /data/
+/data-*/
 /runs/
 # Python
 __pycache__/
