@@ -237,3 +237,34 @@ curl -s "http://127.0.0.1:13000/api/search?query=TickTrace"   # 返回 uid 为 t
 uv run python scripts/bench_ingest.py --repeat 3        # 两行吞吐结果，写入 results/m6/bench_ingest.json
 uv run python scripts/collector_report.py --since 2026-12-10T17:58:00 --out results/m6/longrun-day1.json
 ```
+
+## 证券主表、并行分支合入、值班 Agent（2026-12-11）
+
+### 做了什么
+- 证券主表与时点正确的股票池（design §6.7）：`ticktrace ashare master`、`ashare index`、`ashare universe`；正式库完成全量回补，再按"2020 年以来出现过的全部沪深 300 成分股"拉取日线并复权。
+- 幸存者偏差与前视偏差实验 `scripts/survivorship.py`。
+- 合入 `claude/m5-paper`（模拟盘，G6）、`claude/oncall-agent`（值班 Agent）、`claude/oncall-tune`（值班 Agent 调优）。每次合入只有 `cli.py` 命令注册处冲突，手工保留全部注册。
+- 结果文件的命令行参数不再记录本机路径（`results.py` 的 `_clean_arg`）。
+
+### 实测结果
+| 项目 | 结果 | 出处 |
+|---|---|---|
+| 证券主表 | 9,069 只证券（在市股票 5,224、已退市 344），交易日历 13,162 天；入库检查 0 不合格 | `results/m7/ashare_backfill_hs300.json` 的 `master` |
+| 指数成分 | 1,092 次查询，沪深 300、中证 500、上证 50 各 281 个采样日；中证 500 有 2 个采样日只有 499 只（2021-09-13、09-27），按规则记为不合格，没有补造 | 同上 `index` |
+| 日线回补 | 493 只股票、785,001 行日线、9,180 行复权因子，1,972 次请求 0 失败，耗时 15,704 秒（baostock 每次约 8 秒，同一 IP 只能开一个会话） | 同上 `ingest` |
+| 复权 | 801,821 行，自算前、后复权价与厂商复权价逐行比对 0 行不一致；1,239 行没有可用的复权因子 | 同上 `adjust` |
+| 幸存者偏差 | 2020-01-02～2026-12-11，等权月度调仓：时点正确名单累计 21.3%（年化 2.8%），今日名单回看累计 175.2%（年化 15.7%），偏差年化 12.9 个百分点；起点时在市的 3,761 只股票中 224 只已退市 | `results/m7/survivorship.json` |
+
+### 和设计的偏离及原因
+- 日线回补开始时预计约 2 小时，实际 4.4 小时：baostock 单次查询从约 1 秒变成 7～8 秒，同一 IP 开第二个会话会卡住，不能并行。东方财富作为第二个数据源在单独分支评估，尚未合入（design §6.8）。
+
+### 运行记录
+- 2026-12-10 晚到 12-11 上午，主机合盖睡眠导致实时采集中断约 14.7 小时；7 天连续运行从 2026-12-11 16:32 UTC 重新计起。
+
+### 验收命令与预期输出
+```bash
+uv run ticktrace ashare master && uv run ticktrace ashare index
+uv run ticktrace ashare ingest --from-index hs300       # 写原始层的命令在采集容器运行期间要放进容器里执行
+uv run ticktrace ashare adjust                          # mismatch_qfq、mismatch_hfq 都是 0
+uv run python scripts/survivorship.py --index hs300 --start 2020-01-01   # 写入 results/m7/survivorship.json
+```
