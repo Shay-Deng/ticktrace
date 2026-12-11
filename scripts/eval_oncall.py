@@ -208,6 +208,23 @@ def reports_dir(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> Path:
     return d
 
 
+def power_log_until(now: str, tmp: Path) -> Path:
+    """电源日志也按快照时间截断：当时还没发生的睡眠、唤醒不能出现在重放里。"""
+    cut = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    out = tmp / f"pmset-{cut:%Y%m%dT%H%M%S}.log"
+    if not out.exists():
+        kept = []
+        for line in POWER_LOG.read_text(encoding="utf-8").splitlines():
+            try:
+                ts = datetime.strptime(line[:25], "%Y-%m-%d %H:%M:%S %z")
+            except ValueError:
+                continue
+            if ts <= cut:
+                kept.append(line)
+        out.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    return out
+
+
 def build(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> MCPServer:
     ch = ClickHouseConfig(database=EVAL_DB)
     conf = ApiConfig(cache_ttl=0.0)
@@ -218,7 +235,7 @@ def build(case: dict[str, Any], snap: dict[str, Any], tmp: Path) -> MCPServer:
         prom=fake_prom(case.get("alerts") or []),
         reports_dir=reports_dir(case, snap, tmp),
         sql=SqlRunner(sql_db, database=EVAL_DB, timeout=10),
-        power_log=POWER_LOG,
+        power_log=power_log_until(snap["now"], tmp),
     )
     return build_server(tools, Audit())
 
