@@ -1,0 +1,12 @@
+2026-12-10 19:30:00 -0500 Assertions          	PID 123(SomeApp) Created PreventUserIdleSystemSleep "demo" 00:00:00  id:0x0x1 [System: PrevIdle]
+2026-12-10 19:38:04 -0500 Sleep               	Entering Sleep state due to 'Clamshell Sleep':TCPKeepAlive=active Using Batt (Charge:75%) 328 secs
+2026-12-10 19:38:05 -0500 Wake Requests       	[process=mDNSResponder request=Maintenance deltaSecs=7198 wakeAt=2026-12-10 21:38:04 info="upkeep wake"]
+2026-12-10 19:43:32 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.sysState.Wake(0x70070000) wifibt SMC.OutboxNotEmpty centauri-alpha E_CONNECTION_LOSS ARPT/ Using BATT (Charge:75%) 10 secs
+2026-12-10 19:43:42 -0500 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using Batt (Charge:75%) 257 secs
+2026-12-10 21:19:02 -0500 Wake                	DarkWake to FullWake from Deep Idle [CDNVAP] : due to Notification Using AC (Charge:75%) 4 secs
+2026-12-10 21:19:06 -0500 Sleep               	Entering DarkWake state due to 'Notification Wake Back to Sleep':TCPKeepAlive=active Using AC (Charge:75%)
+2026-12-10 21:19:21 -0500 Sleep               	Entering Sleep state due to 'Notification Wake Back to Sleep':TCPKeepAlive=active Using AC (Charge:75%) 2 secs
+2026-12-11 03:00:00 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to NUB.SPMI0Sw3IRQ nub-spmi0.0x02 rtc/Maintenance Using AC (Charge:80%) 5 secs
+2026-12-11 03:00:05 -0500 Sleep               	Entering Sleep state due to 'Strange Custom Reason host-42':TCPKeepAlive=active Using AC (Charge:80%) 2 secs
+2026-12-11 10:21:56 -0500 Wake                	Wake from Deep Idle [CDNVA] : due to smc.sysState.Wake(0x70070000) lid SMC.OutboxNotEmpty RTP.multi-touch/UserActivity Assertion Using AC (Charge:80%)
+2026-12-11 10:25:00 -0500 Kernel Client Acks  	| Delays to Sleep notifications: [com.example.driver is slow(1000 ms)]

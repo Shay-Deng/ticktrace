@@ -32,7 +32,7 @@ T = TypeVar("T")
 
 INSTRUCTIONS = """\
 TickTrace 行情数据平台的只读工具：OKX 现货逐笔成交与 1 分钟 K 线、A 股日线与复权、时点正确的股票池和\
-指数名单、数据质量、每日对账、运行告警。所有工具都只读。
+指数名单、数据质量、每日对账、运行告警、主机睡眠记录。所有工具都只读。
 约定：时间参数是 ISO 8601，不带时区按 UTC；加密货币的"交易日"、日报和对账按 UTC+8 自然日；价格、数量是字符串\
 （Decimal 精度）。先用专门的工具（对账、质量、日报、告警、行情），专门工具答不了再用 run_sql，\
 用前先看 sql_schema。
@@ -250,5 +250,35 @@ ws_completeness 是仅实时链路的完整率，live_completeness 含自动补�
         """只读 SQL（ClickHouse 方言）。只允许一条 SELECT/WITH 语句，只能查 sql_schema 列出的表，不能带注释、\
 SETTINGS、FORMAT；外层强制 LIMIT max_rows，超时 10 秒。去重后的数据请加 FINAL（如 trades FINAL）。"""
         return call("run_sql", {"sql": sql, "max_rows": max_rows}, lambda: tools.run_sql(sql, max_rows))
+
+    @server.tool(annotations=READ_ONLY)
+    def host_power_log(
+        start: Start,
+        end: End,
+        include_darkwake: Annotated[
+            bool, Field(description="同时列出维护唤醒（DarkWake）事件；默认只给计数")
+        ] = False,
+        min_minutes: Annotated[
+            int, Field(ge=0, le=1440, description="只汇总不短于这么多分钟的睡眠时段")
+        ] = 10,
+        max_events: Annotated[int, Field(ge=1, le=500, description="最多列出多少条事件")] = 100,
+    ) -> dict[str, Any]:
+        """主机睡眠与唤醒记录（事先导出的 macOS 电源日志），窗口不超过 7 天。
+
+        asleep_periods 汇总每段睡眠的起止、时长、入睡原因（如 Clamshell Sleep 为合盖）
+        和唤醒原因（lid 为开盖）。主机睡眠时采集进程暂停，排查采集中断时用。
+        """
+        args = {
+            "start": start,
+            "end": end,
+            "include_darkwake": include_darkwake,
+            "min_minutes": min_minutes,
+            "max_events": max_events,
+        }
+        return call(
+            "host_power_log",
+            args,
+            lambda: tools.host_power_log(start, end, include_darkwake, min_minutes, max_events),
+        )
 
     return server

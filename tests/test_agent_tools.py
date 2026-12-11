@@ -188,6 +188,7 @@ TOOLS = {
     "active_alerts",
     "sql_schema",
     "run_sql",
+    "host_power_log",
 }
 
 

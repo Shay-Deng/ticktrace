@@ -1,7 +1,7 @@
 """各工具的实现（design §14.1）：参数已由 MCP 层按类型和范围校验，这里只做取数和整理。
 
 行情、对账、质量、股票池走查询服务（TickTraceClient），日报读仓库文件，告警读 Prometheus，
-run_sql 走只读连接。失败一律抛 AgentToolError。
+run_sql 走只读连接，host_power_log 读事先导出的电源日志文件。失败一律抛 AgentToolError。
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from typing import Any, TypeVar
 
 from ticktrace.agent.errors import NOT_FOUND, SERVICE_UNAVAILABLE, AgentToolError, from_client
 from ticktrace.agent.jsonsafe import fit, jsonable
+from ticktrace.agent.power import host_power_log
 from ticktrace.agent.prom import Prometheus, summarize
 from ticktrace.agent.sql_exec import SqlRunner
 from ticktrace.client import ApiError as ClientError
@@ -40,9 +41,11 @@ class TickTraceTools:
         prom: Prometheus,
         reports_dir: Path,
         sql: SqlRunner | None = None,
+        power_log: Path | None = None,
         max_output_bytes: int = 64 * 1024,
     ) -> None:
         self.api = api
+        self.power_log = power_log
         self.prom = prom
         self.reports_dir = reports_dir
         self.sql = sql
@@ -255,3 +258,16 @@ class TickTraceTools:
 
     def run_sql(self, sql: str, max_rows: int) -> dict[str, Any]:
         return self._fit(self._sql().run(sql, max_rows), "rows")
+
+    def host_power_log(
+        self, start: datetime, end: datetime, include_darkwake: bool, min_minutes: int, max_events: int
+    ) -> dict[str, Any]:
+        out = host_power_log(
+            self.power_log,
+            start,
+            end,
+            include_darkwake=include_darkwake,
+            min_minutes=min_minutes,
+            max_events=max_events,
+        )
+        return self._fit(out, "events")

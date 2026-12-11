@@ -39,6 +39,7 @@ def build(args: argparse.Namespace) -> Any:
         prom=Prometheus(args.prom_url or cfg.prom_url),
         reports_dir=Path(args.reports_dir) if args.reports_dir else cfg.reports_dir,
         sql=sql,
+        power_log=Path(args.power_log) if getattr(args, "power_log", None) else cfg.power_log,
         max_output_bytes=cfg.max_output_bytes,
     )
     audit = Audit(Path(args.audit_log) if args.audit_log else None)
@@ -62,5 +63,9 @@ def register(sub: Any) -> None:
     serve.add_argument("--reports-dir", help="日报目录，默认仓库的 reports/daily")
     serve.add_argument("--sql-timeout", type=int, help="run_sql 单个查询的秒数上限，默认 10")
     serve.add_argument("--no-sql", action="store_true", help="关闭 run_sql 和 sql_schema")
+    serve.add_argument(
+        "--power-log",
+        help="事先导出的 pmset 电源日志文本，默认 TICKTRACE_HOST_POWER_LOG（不设则该工具不可用）",
+    )
     serve.add_argument("--audit-log", help="另把每次工具调用写成 JSONL 到这个文件")
     serve.set_defaults(handler=_serve)

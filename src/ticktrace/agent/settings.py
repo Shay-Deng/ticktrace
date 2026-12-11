@@ -21,6 +21,10 @@ class AgentConfig:
     reports_dir: Path = field(
         default_factory=lambda: Path(_env("TICKTRACE_REPORTS_DIR", str(REPO_ROOT / "reports" / "daily")))
     )
+    # 事先导出的 `pmset -g log` 文本（host_power_log 工具读取），不设则该工具报"未配置"
+    power_log: Path | None = field(
+        default_factory=lambda: Path(p) if (p := _env("TICKTRACE_HOST_POWER_LOG", "").strip()) else None
+    )
     # run_sql：单个查询的秒数上限、内存上限、同时执行的查询数、单次最多返回的行数
     sql_timeout: int = field(default_factory=lambda: int(_env("TICKTRACE_AGENT_SQL_TIMEOUT", "10")))
     sql_max_memory: int = 1 << 30
