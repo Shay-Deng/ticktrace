@@ -69,14 +69,18 @@ class Assembled:
     engine_cfg: EngineConfig
 
 
-def assemble(cfg: dict[str, Any], base_dir: Path) -> tuple[Assembled, Any]:
-    """按配置构造 Feed、撮合器、账户、策略。返回 (组件, 策略)。"""
+def assemble(cfg: dict[str, Any], base_dir: Path, feed: Feed | None = None) -> tuple[Assembled, Any]:
+    """按配置构造 Feed、撮合器、账户、策略。返回 (组件, 策略)。
+
+    ``feed`` 不为空时用它代替 ``data.files``（实时模拟盘传入实时 Feed，design §8.7），
+    撮合器、账户、策略的构造与回测完全相同。
+    """
     kind = cfg.get("kind")
     if kind not in KINDS:
         raise ValueError(f"kind 必须是 {KINDS} 之一: {kind!r}")
     data = _section(cfg, "data")
     files = [base_dir / str(f) for f in data.get("files", [])]
-    if not files:
+    if not files and feed is None:
         raise ValueError("data.files 不能为空")
     eng = _section(cfg, "engine")
     engine_cfg = EngineConfig(
@@ -88,12 +92,12 @@ def assemble(cfg: dict[str, Any], base_dir: Path) -> tuple[Assembled, Any]:
     account = Account.open(cash_from_decimal(acct.get("cash", "0"), "account.cash"), positions)
     m = _section(cfg, "matcher")
     venue: Venue
-    feed: Feed
     if kind == "crypto":
         insts = [str(i) for i in data.get("insts", [])]
         if not insts:
             raise ValueError("crypto 回测需要 data.insts")
-        feed = RawFeed(files, insts=insts, root=base_dir)
+        if feed is None:
+            feed = RawFeed(files, insts=insts, root=base_dir)
         venue = Matcher(
             insts,
             account,
@@ -106,6 +110,8 @@ def assemble(cfg: dict[str, Any], base_dir: Path) -> tuple[Assembled, Any]:
             ),
         )
     else:
+        if feed is not None:
+            raise ValueError("A 股日线回测不支持实时 Feed")
         codes = data.get("codes")
         feed = DailyBarFeed(files, codes=[str(c) for c in codes] if codes else None, root=base_dir)
         venue = DailyMatcher(
@@ -139,6 +145,65 @@ class RunResult:
         return str(self.manifest["result_sha256"])
 
 
+def write_archive(
+    out: Path,
+    rid: str,
+    cfg: dict[str, Any],
+    parts: Assembled,
+    engine: Engine,
+    log: EventLog | None,
+    elapsed: float,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """引擎运行结束后写出 fills/equity/orders 和 manifest（design §8.6），返回 manifest。"""
+    stats = engine.stats
+    events_sha = log.close() if log is not None else None
+    fills_text = fills_csv(engine.fills)
+    equity_text = equity_csv(engine.equity)
+    (out / "fills.csv").write_text(fills_text, encoding="utf-8", newline="")
+    (out / "equity.csv").write_text(equity_text, encoding="utf-8", newline="")
+    (out / "orders.csv").write_text(orders_csv(engine.orders.values()), encoding="utf-8", newline="")
+
+    fills_by_reason: dict[str, int] = {}
+    for f in engine.fills:
+        fills_by_reason[f.reason.value] = fills_by_reason.get(f.reason.value, 0) + 1
+    orders_by_outcome: dict[str, int] = {}
+    for o in engine.orders.values():
+        key = f"{o.status.value}:{o.reason}" if o.reason else o.status.value
+        orders_by_outcome[key] = orders_by_outcome.get(key, 0) + 1
+    final = engine.equity[-1] if engine.equity else None
+    manifest: dict[str, Any] = {
+        "run_id": rid,
+        **git_state(),
+        "config": cfg,
+        "config_sha256": sha256_text(canonical_json(cfg)),
+        "data": parts.feed.describe(),
+        "result_sha256": result_sha256(fills_text, equity_text),
+        "events_sha256": events_sha,
+        "events": dict(sorted(stats.events.items())),
+        "events_total": stats.total,
+        "events_dropped": dict(sorted(stats.dropped.items())),
+        "start_ts_ns": stats.start_ts,
+        "end_ts_ns": stats.end_ts,
+        "fills": len(engine.fills),
+        "fills_by_reason": dict(sorted(fills_by_reason.items())),
+        "orders": len(engine.orders),
+        "orders_by_outcome": dict(sorted(orders_by_outcome.items())),
+        "fees_total": fmt_cash(parts.account.fees),
+        "final_equity": fmt_cash(final.equity) if final else None,
+        "conserved": parts.account.conserved(),
+        "elapsed_s": round(elapsed, 6),
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        **(extra or {}),
+    }
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
 def run_config(
     cfg: dict[str, Any],
     base_dir: Path,
@@ -159,52 +224,9 @@ def run_config(
     engine = Engine(parts.feed, parts.venue, parts.account, strategy, parts.engine_cfg, sink=log)
     # 只在引擎外计时；耗时不进入任何哈希
     t0 = time.perf_counter()
-    stats = engine.run()
+    engine.run()
     elapsed = time.perf_counter() - t0
-    events_sha = log.close() if log is not None else None
-
-    fills_text = fills_csv(engine.fills)
-    equity_text = equity_csv(engine.equity)
-    (out / "fills.csv").write_text(fills_text, encoding="utf-8", newline="")
-    (out / "equity.csv").write_text(equity_text, encoding="utf-8", newline="")
-    (out / "orders.csv").write_text(orders_csv(engine.orders.values()), encoding="utf-8", newline="")
-
-    fills_by_reason: dict[str, int] = {}
-    for f in engine.fills:
-        fills_by_reason[f.reason.value] = fills_by_reason.get(f.reason.value, 0) + 1
-    orders_by_outcome: dict[str, int] = {}
-    for o in engine.orders.values():
-        key = f"{o.status.value}:{o.reason}" if o.reason else o.status.value
-        orders_by_outcome[key] = orders_by_outcome.get(key, 0) + 1
-    final = engine.equity[-1] if engine.equity else None
-    manifest: dict[str, Any] = {
-        "run_id": rid,
-        **git_state(),
-        "config": cfg,
-        "config_sha256": config_sha,
-        "data": parts.feed.describe(),
-        "result_sha256": result_sha256(fills_text, equity_text),
-        "events_sha256": events_sha,
-        "events": dict(sorted(stats.events.items())),
-        "events_total": stats.total,
-        "events_dropped": dict(sorted(stats.dropped.items())),
-        "start_ts_ns": stats.start_ts,
-        "end_ts_ns": stats.end_ts,
-        "fills": len(engine.fills),
-        "fills_by_reason": dict(sorted(fills_by_reason.items())),
-        "orders": len(engine.orders),
-        "orders_by_outcome": dict(sorted(orders_by_outcome.items())),
-        "fees_total": fmt_cash(parts.account.fees),
-        "final_equity": fmt_cash(final.equity) if final else None,
-        "conserved": parts.account.conserved(),
-        "elapsed_s": round(elapsed, 6),
-        "python": sys.version.split()[0],
-        "platform": platform.platform(),
-    }
-    (out / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    manifest = write_archive(out, rid, cfg, parts, engine, log, elapsed)
     return RunResult(rid, out, manifest, engine)
 
 
