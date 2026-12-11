@@ -136,3 +136,18 @@ class AshareCode(BaseModel):
 class Catalog(BaseModel):
     crypto: list[CryptoInst]
     ashare: list[AshareCode]
+
+
+class Universe(BaseModel):
+    date: str
+    known_at: str | None = Field(description="记录时间上限（UTC）；null 表示用目前知道的全部信息")
+    count: int
+    codes: list[str]
+
+
+class IndexMembers(BaseModel):
+    index: str
+    date: str
+    version: str | None = Field(description="生效的那一版名单的日期；该日之前没有任何一版时为 null")
+    count: int
+    codes: list[str]
