@@ -5,7 +5,7 @@
     "day": null,
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T21:22:50Z",
+    "started_at": "2026-12-11T21:38:02Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,11 +40,11 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26156,
-      "completion_tokens": 2669,
-      "total_tokens": 28825,
-      "cost_yuan": 0.007366,
-      "seconds": 29.36,
+      "prompt_tokens": 26158,
+      "completion_tokens": 3141,
+      "total_tokens": 29299,
+      "cost_yuan": 0.007744,
+      "seconds": 26.84,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -52,61 +52,111 @@
   "report": {
     "status": "incident",
     "category": "host_sleep",
-    "severity": "warning",
+    "severity": "critical",
     "severity_detail": {
       "rule": "info",
       "rule_reasons": [],
-      "model": "warning",
+      "model": "critical",
       "model_reason": ""
     },
-    "summary": "主机于 2026-12-11T00:38:04Z 进入 Clamshell Sleep（合盖睡眠），采集进程暂停导致 WebSocket 断线、无实时成交、产生未补齐断档。主机至今仍在睡眠中。2026-12-10 交易日对账已通过（completeness=1.0），2026-12-11 交易日尚未结束。Prometheus ClickHouseBacklog 告警为积压结果。",
+    "summary": "主机于 2026-12-11T00:38:04Z 合盖睡眠（Clamshell Sleep），导致采集进程暂停，实时成交采集中断，断档未补齐，ClickHouse 积压超 50 批触发告警。对账已通过归档补齐前一交易日数据，但当前实时链路缺失。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T02:25:00Z"
     },
-    "key_facts": [],
-    "findings": [
+    "key_facts": [
       {
-        "statement": "主机在 2026-12-11T00:38:04Z 进入 Clamshell Sleep，截至窗口结束时仍在睡眠中，采集进程完全暂停。",
+        "name": "中断起始时间",
+        "value": "2026-12-11T00:38:04Z",
+        "unit": "UTC"
+      },
+      {
+        "name": "中断时长",
+        "value": "约 107 分钟",
+        "unit": "分钟",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "BTC-USDT 和 ETH-USDT 在 2026-12-11T01:00:00Z~02:00:00Z 小时无 ws 成交，因主机睡眠导致。",
-        "evidence": [
-          "E4",
-          "E7"
-        ]
-      },
-      {
-        "statement": "BTC-USDT 有 1 个 open 断档缺 35665 笔，ETH-USDT 有 1 个 open 断档缺 17975 笔，均未补齐。",
+        "name": "BTC-USDT 缺失笔数",
+        "value": 35665,
+        "unit": "笔",
         "evidence": [
           "E5"
         ]
       },
       {
-        "statement": "collector_events 显示 2026-12-11T00:38:34Z 起出现 gaierror 断线，与主机入睡时间吻合。",
+        "name": "ETH-USDT 缺失笔数",
+        "value": 17975,
+        "unit": "笔",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "name": "积压批次",
+        "value": 63,
+        "unit": "批",
+        "evidence": [
+          "E3"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "statement": "主机在 2026-12-11T00:38:04Z 进入 Clamshell Sleep，窗口结束时仍在睡眠，采集进程暂停。",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "statement": "采集器在 2026-12-11T00:38:34Z 出现 gaierror 断连，之后无 recovered 事件，与主机睡眠时间吻合。",
         "evidence": [
           "E6"
         ]
       },
       {
-        "statement": "2026-12-10 交易日对账已通过，completeness=1.0，ws_count=0 为预期（当日实时采集正常，归档补齐）。",
+        "statement": "BTC-USDT 和 ETH-USDT 在 2026-12-11T01:00:00Z 到 2026-12-11T02:00:00Z 之间无 ws 成交，确认实时采集中断。",
         "evidence": [
-          "E1"
+          "E4"
         ]
       },
       {
-        "statement": "warn 级质量规则失败率极低（trades_volume_jump 0.028%，trades_ts_disorder 0.00009%），属正常波动。",
+        "statement": "BTC-USDT 有 1 个 open 断档缺 35665 笔，ETH-USDT 有 1 个 open 断档缺 17975 笔，REST 补档未完成。",
         "evidence": [
-          "E2"
+          "E5"
+        ]
+      },
+      {
+        "statement": "ClickHouseBacklog 告警触发，trades 表积压超 50 批，由主机睡眠导致写入中断引起。",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "statement": "2026-12-10 交易日对账通过（completeness=1.0），ws_count=0 是因采集中断，非数据质量问题。",
+        "evidence": [
+          "E1"
         ]
       }
     ],
     "missing_evidence": [],
     "observations": [],
-    "suggested_actions": [],
+    "suggested_actions": [
+      {
+        "reason": "打开笔记本盖子唤醒主机，恢复采集进程运行",
+        "risk": "无风险"
+      },
+      {
+        "reason": "保持接电源并关闭合盖睡眠设置，避免后续再次发生类似中断",
+        "risk": "无风险"
+      },
+      {
+        "reason": "等待次日每日作业自动用归档补齐断档；如需提前处理，可执行 ticktrace reconcile --inst BTC-USDT ETH-USDT --start 2026-12-11",
+        "risk": "无风险"
+      }
+    ],
     "rejected_actions": [],
     "security": {
       "scanned": [
@@ -171,7 +221,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T02:19:03.404000Z\"],[\"ETH-USDT\",\"open\",\"\",1,17975,0,\"2026-12-11T02:19:03.939000Z\",\"2026-12-11T02:19:03.939000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.1}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T02:19:03.404000Z\"],[\"ETH-USDT\",\"open\",\"\",1,17975,0,\"2026-12-11T02:19:03.939000Z\",\"2026-12-11T02:19:03.939000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.5}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {

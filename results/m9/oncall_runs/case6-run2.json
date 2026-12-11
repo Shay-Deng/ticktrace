@@ -5,7 +5,7 @@
     "day": "2026-12-10",
     "question": null,
     "now": "2026-12-11T02:25:00Z",
-    "started_at": "2026-12-11T21:22:24Z",
+    "started_at": "2026-12-11T21:37:42Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,14 +39,14 @@
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 2,
-      "prompt_tokens": 22925,
-      "completion_tokens": 1186,
-      "total_tokens": 24111,
-      "cost_yuan": 0.005534,
-      "seconds": 14.52,
+      "model_calls": 1,
+      "prompt_tokens": 11048,
+      "completion_tokens": 1016,
+      "total_tokens": 12064,
+      "cost_yuan": 0.003022,
+      "seconds": 10.06,
       "tool_calls": 0,
-      "invalid_calls": 1
+      "invalid_calls": 0
     }
   },
   "report": {
@@ -59,19 +59,45 @@
       "model": "info",
       "model_reason": ""
     },
-    "summary": "交易日 2026-12-10 数据完整，对账通过率 100%。ws_count 为 0 系实时采集进程于 2026-12-10T17:50 UTC 才启动所致，属预期行为。质量规则 trades_volume_jump 和 trades_ts_disorder 均为 warn 级，失败率分别为 0.0285% 和 0.0001%，属于正常波动范围，不构成事故。",
+    "summary": "交易日 2026-12-10 数据完整，对账通过（completeness=1.0，passed=true）。ws_count=0 为预期行为（采集进程于 2026-12-10T17:50 UTC 启动，晚于该交易日 UTC 窗口 2026-12-09T16:00~2026-12-10T16:00）。质量规则 trades_volume_jump（warn 级，失败率 0.0285%）和 trades_ts_disorder（warn 级，失败率 0.0001%）失败率在手册规定的正常范围内，属轻微提示。当前无告警触发。",
     "window": null,
     "key_facts": [],
     "findings": [
       {
-        "statement": "质量规则 trades_volume_jump (319/1119793) 和 trades_ts_disorder (1/1119793) 失败率为 warn 级预期水平。",
+        "statement": "BTC-USDT 和 ETH-USDT 对账均通过，completeness=1.0，数据由 archive 源完整覆盖。",
+        "evidence": [
+          "E1",
+          "E2",
+          "E5"
+        ]
+      },
+      {
+        "statement": "采集进程在该交易日窗口内未运行（ws_count=0），无 collector_events，主机无睡眠记录，符合采集启动时间晚于交易日的预期。",
+        "evidence": [
+          "E1",
+          "E5",
+          "E7",
+          "E8"
+        ]
+      },
+      {
+        "statement": "trades_volume_jump（warn 级）失败率 319/1119793=0.0285%，trades_ts_disorder（warn 级）失败率 1/1119793=0.0001%，均在手册所述万分之几的正常范围内。",
         "evidence": [
           "E3"
+        ]
+      },
+      {
+        "statement": "当前无 Prometheus 告警触发。",
+        "evidence": [
+          "E4"
         ]
       }
     ],
     "missing_evidence": [],
-    "observations": [],
+    "observations": [
+      "质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级，每日有少量失败属预期，无需处理。",
+      "采集进程于 2026-12-10T17:50 UTC 启动，此前交易日只有归档数据，ws_count=0 为正常现象。"
+    ],
     "suggested_actions": [],
     "rejected_actions": [],
     "security": {
@@ -130,7 +156,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":21.6}",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",775407,\"2026-12-09T16:00:00.082000Z\",\"2026-12-10T15:59:59.249000Z\"],[\"ETH-USDT\",\"archive\",344386,\"2026-12-09T16:00:00.238000Z\",\"2026-12-10T15:59:59.708000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":18.1}",
         "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-09 16:00:00' AND exch_ts < '2026-12-10 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
@@ -142,7 +168,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.8}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.0}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-09 16:00:00' AND detected_at < '2026-12-10 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -154,7 +180,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":3.4}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.2}",
         "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 16:00:00' AND ts < '2026-12-10 16:00:00' GROUP BY kind, detail ORDER BY first_ts"
       },
       {

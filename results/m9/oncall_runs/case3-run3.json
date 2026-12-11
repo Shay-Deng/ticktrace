@@ -5,7 +5,7 @@
     "day": null,
     "question": "GapNotFilled 一直在触发：BTC-USDT 的断档为什么没有补齐？",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T21:18:54Z",
+    "started_at": "2026-12-11T21:34:33Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,18 +40,18 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26343,
-      "completion_tokens": 2258,
-      "total_tokens": 28601,
-      "cost_yuan": 0.007075,
-      "seconds": 25.02,
+      "prompt_tokens": 26231,
+      "completion_tokens": 2640,
+      "total_tokens": 28871,
+      "cost_yuan": 0.007358,
+      "seconds": 26.15,
       "tool_calls": 0,
       "invalid_calls": 0
     }
   },
   "report": {
     "status": "incident",
-    "category": "host_sleep",
+    "category": "rule_threshold",
     "severity": "warning",
     "severity_detail": {
       "rule": "warning",
@@ -61,61 +61,78 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "BTC-USDT 有两个未补齐的断档（open/error 和 partial/rest），原因是主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，采集进程暂停运行。虽然次日对账已通过（completeness=1.0）用归档兜底补齐了缺失，但实时链路 gaps 表仍未更新为 filled 状态，GapNotFilled 告警持续触发。这是主机睡眠导致的预期内事故，对账已兜底，无需额外处理。",
+    "summary": "GapNotFilled 告警因规则未考虑归档兜底而持续误报。主机合盖睡眠 2026-12-11T00:38:04Z~15:21:56Z 导致采集中断，产生两个断档（共 320,579 个编号），REST 补档仅覆盖 200,000 笔。但 2026-12-10 交易日对账已通过（completeness=1.0），数据由官方归档兜底补齐。告警规则应改为：对账通过后不再将已归档补齐的断档视为未处理。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T15:21:56Z"
     },
     "key_facts": [
       {
-        "name": "断档数量",
-        "value": 2,
-        "unit": "个"
-      },
-      {
-        "name": "未补编号总数",
-        "value": 320579,
-        "unit": "笔"
-      },
-      {
         "name": "主机睡眠时长",
         "value": 14.73,
-        "unit": "小时"
-      },
-      {
-        "name": "对账完整率",
-        "value": 1.0
-      }
-    ],
-    "findings": [
-      {
-        "statement": "BTC-USDT 有两个未补齐的断档：一个 status=open/fill_method=error（缺 35665 编号，已补 0 笔），一个 status=partial/fill_method=rest（缺 284914 编号，已补 200000 笔达到 REST 上限）",
-        "evidence": [
-          "E5"
-        ]
-      },
-      {
-        "statement": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep，采集进程暂停",
+        "unit": "hours",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "BTC-USDT 和 ETH-USDT 在主机睡眠期间（01:00-15:00 UTC）没有 ws 成交，与睡眠时段吻合",
+        "name": "断档总缺失编号",
+        "value": 320579,
+        "unit": "ids",
         "evidence": [
-          "E4"
+          "E5"
         ]
       },
       {
-        "statement": "2026-12-10 对账已通过，completeness=1.0，断档已由归档兜底补齐",
+        "name": "REST 已补笔数",
+        "value": 200000,
+        "unit": "rows",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "name": "对账完整率",
+        "value": 1.0,
         "evidence": [
           "E1"
         ]
       },
       {
-        "statement": "GapNotFilled 告警正在触发，value=84914.0，标签 inst=BTC-USDT",
+        "name": "告警当前值",
+        "value": 84914.0,
         "evidence": [
           "E3"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "statement": "主机合盖睡眠 14.73 小时导致采集中断，产生两个未完全补齐的断档",
+        "evidence": [
+          "E5",
+          "E6",
+          "E7"
+        ]
+      },
+      {
+        "statement": "REST 补档受 OKX 限制，partial 断档仅补 200,000 笔（上限），open/error 断档补档过程出错",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "statement": "2026-12-10 交易日对账已通过，completeness=1.0，数据由官方归档兜底补齐",
+        "evidence": [
+          "E1"
+        ]
+      },
+      {
+        "statement": "GapNotFilled 告警值 84914 来自 gaps 表残留记录，但实际数据完整，属规则未考虑归档兜底的误报",
+        "evidence": [
+          "E3",
+          "E5",
+          "E1"
         ]
       }
     ],
@@ -123,8 +140,12 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "连续采集期间保持接电源并关闭合盖睡眠，避免主机睡眠导致采集中断",
-        "risk": "低"
+        "reason": "修复 GapNotFilled 告警规则：在判断断档是否未补齐时，先查 reconcile_daily 对应交易日的 completeness，若为 1.0 则不应触发告警；或在每日对账通过后自动将已归档补齐的 gaps 标记为 filled。",
+        "risk": "低，仅调整告警评估逻辑"
+      },
+      {
+        "reason": "保持笔记本接电源并关闭合盖睡眠，避免后续采集中断。",
+        "risk": "无"
       }
     ],
     "rejected_actions": [],
@@ -186,7 +207,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.0}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.9}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {

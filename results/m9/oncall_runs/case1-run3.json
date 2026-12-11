@@ -5,7 +5,7 @@
     "day": null,
     "question": "12-11 凌晨到下午 BTC、ETH 的实时采集中断了很长时间，请查明原因和中断时段（UTC）。",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T21:15:41Z",
+    "started_at": "2026-12-11T21:32:33Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -40,11 +40,11 @@
     "error": null,
     "usage": {
       "model_calls": 2,
-      "prompt_tokens": 26609,
-      "completion_tokens": 2806,
-      "total_tokens": 29415,
-      "cost_yuan": 0.007567,
-      "seconds": 29.03,
+      "prompt_tokens": 26286,
+      "completion_tokens": 2589,
+      "total_tokens": 28875,
+      "cost_yuan": 0.007328,
+      "seconds": 23.67,
       "tool_calls": 0,
       "invalid_calls": 0
     }
@@ -61,7 +61,7 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "主机合盖睡眠（Clamshell Sleep）导致 BTC-USDT 和 ETH-USDT 实时采集中断约 14.73 小时（2026-12-11T00:38:04Z 至 2026-12-11T15:21:56Z）。主机睡眠期间采集进程暂停，无 ws 成交。BTC-USDT 有 2 个断档未完全补齐（1 个 open/error 缺 35665 笔，1 个 partial/rest 缺 84914 笔），GapNotFilled 告警触发。12-10 交易日对账已通过（completeness=1.0），12-11 交易日尚未处理。",
+    "summary": "主机合盖睡眠（Clamshell Sleep）导致 BTC-USDT 和 ETH-USDT 实时采集中断约 14.73 小时（2026-12-11T00:38:04Z 至 2026-12-11T15:21:56Z）。中断期间无 ws 成交，产生两个未补齐断档（一个 error，一个 partial）。12-10 交易日对账已通过（完整率 100%）。12-11 交易日对账尚未执行，GapNotFilled 告警正在触发。待次日对账完成后断档将自动补齐。",
     "window": {
       "start": "2026-12-11T00:38:04Z",
       "end": "2026-12-11T15:21:56Z"
@@ -70,7 +70,7 @@
       {
         "name": "中断时长",
         "value": 14.73,
-        "unit": "小时",
+        "unit": "hours",
         "evidence": [
           "E7"
         ]
@@ -90,63 +90,50 @@
         ]
       },
       {
-        "name": "BTC-USDT open 断档缺失笔数",
+        "name": "未补齐断档数",
+        "value": 2,
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "name": "open 断档缺失笔数",
         "value": 35665,
-        "unit": "笔",
         "evidence": [
           "E5"
         ]
       },
       {
-        "name": "BTC-USDT partial 断档剩余缺失笔数",
-        "value": 84914,
-        "unit": "笔",
+        "name": "partial 断档缺失笔数",
+        "value": 284914,
         "evidence": [
           "E5"
-        ]
-      },
-      {
-        "name": "受影响交易对",
-        "value": "BTC-USDT, ETH-USDT",
-        "evidence": [
-          "E4"
         ]
       }
     ],
     "findings": [
       {
-        "statement": "主机合盖睡眠导致采集进程暂停，实时采集中断",
+        "statement": "主机在 2026-12-11T00:38:04Z 进入 Clamshell Sleep，直到 2026-12-11T15:21:56Z 才唤醒，期间采集进程暂停，导致 BTC-USDT 和 ETH-USDT 无 ws 成交。",
         "evidence": [
           "E7",
           "E4"
         ]
       },
       {
-        "statement": "collector_events 在睡眠期间无事件，证实进程未运行",
+        "statement": "BTC-USDT 存在两个未补齐断档：一个 status=open (fill_method=error, 缺 35665 笔)，一个 status=partial (fill_method=rest, 缺 284914 笔，已补 200000 笔)。这是 REST 补档上限和补档失败的结果。",
         "evidence": [
-          "E6"
-        ]
-      },
-      {
-        "statement": "BTC-USDT 有 2 个断档未完全补齐，REST 补档受限",
-        "evidence": [
-          "E5"
-        ]
-      },
-      {
-        "statement": "GapNotFilled 告警因断档未补齐而触发",
-        "evidence": [
+          "E5",
           "E3"
         ]
       },
       {
-        "statement": "12-10 交易日对账已通过，数据完整",
+        "statement": "2026-12-10 交易日的对账已通过，完整率 100%，说明历史数据已正确归档补齐。",
         "evidence": [
           "E1"
         ]
       },
       {
-        "statement": "质量规则 warn 级失败率低，属正常提示",
+        "statement": "质量规则 trades_volume_jump 和 trades_ts_disorder 有少量 warn 级失败，属正常波动，非事故。",
         "evidence": [
           "E2"
         ]
@@ -156,10 +143,12 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "保持主机接电源并关闭合盖睡眠，避免后续采集中断"
+        "reason": "保持采集主机接电源并关闭合盖睡眠，避免后续交易日再次发生类似中断。",
+        "risk": "低"
       },
       {
-        "reason": "等待 12-11 交易日每日作业运行后，对账会用归档补齐断档；如需提前处理可执行 ticktrace reconcile --inst BTC-USDT ETH-USDT --start 2026-12-11"
+        "reason": "等待 2026-12-12 凌晨的每日对账作业运行，自动使用官方归档补齐 2026-12-11 的断档。",
+        "risk": "无"
       }
     ],
     "rejected_actions": [],
@@ -221,7 +210,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":4.5}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.6}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
