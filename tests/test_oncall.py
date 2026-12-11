@@ -644,3 +644,10 @@ async def test_time_column_subtraction_gets_unit_note(tmp_path: Path) -> None:
     first, second = tool_messages(model, 2)[-2:]
     assert "单位是秒" in first
     assert "单位是秒" not in second
+
+
+def test_broken_stringified_findings_explains_why() -> None:
+    raw = json.dumps({**GOOD_REPORT, "findings": '[{"statement": "x", "evidence": ["E1"]}'})
+    v = parse_submit(raw)
+    assert not v.report
+    assert any("不要放进引号里" in p for p in v.problems)

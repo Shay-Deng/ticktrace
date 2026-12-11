@@ -209,7 +209,14 @@ def parse_submit(raw: str) -> Validated:
             problems.append(f"{key} 必须是 {'、'.join(allowed)} 之一")
     if not isinstance(data.get("summary"), str) or not data["summary"].strip():
         problems.append("summary 不能为空")
-    if not isinstance(data.get("findings"), list):
+    if isinstance(data.get("findings"), str):
+        # 模型把数组写进了字符串，而且字符串里的 JSON 不完整（常见是漏了结尾的 ]），解不开；
+        # 说清楚原因，下次才改得对
+        problems.append(
+            "findings 必须是数组：直接写 JSON 数组 [{...}, ...]，不要放进引号里当字符串；"
+            "当前字符串里的 JSON 不完整，解析失败"
+        )
+    elif not isinstance(data.get("findings"), list):
         problems.append("findings 必须是数组")
     if problems:
         return Validated({}, problems)
