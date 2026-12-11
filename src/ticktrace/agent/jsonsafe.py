@@ -45,7 +45,14 @@ def fit(payload: dict[str, Any], key: str, max_bytes: int) -> dict[str, Any]:
 
     def build(n: int) -> dict[str, Any]:
         note = f"输出超过 {max_bytes // 1024} KiB，{key} 只保留前 {n} 个；请缩小范围或减少 max_rows"
-        return {**payload, key: items[:n], "truncated": True, "output_limited": True, "note": note}
+        return {
+            **payload,
+            key: items[:n],
+            f"{key}_shown": n,
+            "truncated": True,
+            "output_limited": True,
+            "note": note,
+        }
 
     # 二分找能放下的最多元素数
     lo, hi = 0, len(items)

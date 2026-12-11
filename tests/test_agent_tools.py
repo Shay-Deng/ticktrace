@@ -635,6 +635,7 @@ async def test_output_size_limited(tmp_path: Path) -> None:
     assert out["truncated"] is True
     assert out["output_limited"] is True
     assert 0 < len(out["rows"]) < 500
+    assert out["rows_shown"] == len(out["rows"])
     assert len(text(r).encode()) <= 8 * 1024
     assert "8 KiB" in out["note"]
 
@@ -726,3 +727,23 @@ def test_cli_registers_mcp_and_builds_server(tmp_path: Path) -> None:
 def test_agent_tool_error_text() -> None:
     e = AgentToolError("not_found", "没有")
     assert (str(e), e.code, e.message) == ("[not_found] 没有", "not_found", "没有")
+
+
+async def test_stdio_server_process(tmp_path: Path) -> None:
+    """真实子进程：`ticktrace mcp serve` 走 stdio，stdout 只有协议消息，日志写 stderr。"""
+    import sys
+
+    from mcp import StdioServerParameters
+
+    write_report(tmp_path, "2026-12-08")
+    cmd = ["-m", "ticktrace.cli", "mcp", "serve", "--no-sql", "--api-url", "http://127.0.0.1:9"]
+    params = StdioServerParameters(
+        command=sys.executable, args=[*cmd, "--reports-dir", str(tmp_path / "reports")]
+    )
+    async with Client(params) as c:
+        names = {t.name for t in (await c.list_tools()).tools}
+        assert names == TOOLS
+        out = ok(await c.call_tool("daily_report", {"day": "2026-12-08"}))
+        assert out["summary"]["day"] == "2026-12-08"
+        msg = err(await c.call_tool("catalog", {}))
+        assert msg.startswith("[service_unavailable]")
