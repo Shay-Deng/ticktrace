@@ -404,3 +404,73 @@ M3 实现（`quality/latency.py`，`ticktrace quality latency --date D`）：交
 | 回测与实盘共用组件 | `nautechsystems/nautilus_trader` 的架构文档 |
 
 以上只参考设计，代码全部自己实现，不引入这些库作为依赖。
+
+## §13 数据查询服务（`ticktrace api serve`）
+
+目的：研究员不写 SQL、不连 ClickHouse，也能按交易对、时间段、股票代码取到标准层和衍生层数据，并且拿到的数字与库里逐位一致。实现：`src/ticktrace/api/`（FastAPI）和 `src/ticktrace/client.py`（Python 客户端）。
+
+### §13.1 端点
+
+所有端点只读，只用 GET，返回 JSON。列表端点统一返回 `{"data": [...], "count": n, "next_cursor": "..." | null}`。
+
+| 端点 | 数据 | 必填参数 | 排序与游标 | 每页上限（默认） |
+|---|---|---|---|---|
+| `GET /health` | 服务与 ClickHouse 是否可用 | — | — | — |
+| `GET /v1/catalog` | 有哪些交易对、A 股代码，各自的起止时间和行数 | — | — | — |
+| `GET /v1/candles` | `candles_1m FINAL` | `inst_id`、`start`、`end` | `ts` 升序 | 10,000（1,440） |
+| `GET /v1/trades` | `trades FINAL` | `inst_id`、`start`、`end` | `trade_id` 升序 | 5,000（1,000） |
+| `GET /v1/ashare/daily` | `ashare_daily FINAL`，`adjust=qfq|hfq` 时连 `ashare_daily_adj FINAL` | `code`、`start`、`end` | `trade_date` 升序 | 5,000（1,000） |
+| `GET /v1/quality/results` | `dq_results` | — | `started_at` 降序（最新在前） | 1,000（200） |
+| `GET /v1/reconcile/daily` | `reconcile_daily FINAL` | — | `(trade_date, inst_id)` 升序 | 1,000（200） |
+
+- 时间参数：`start`、`end` 是 ISO 8601，带时区的换算成 UTC，不带时区的按 UTC；区间左闭右开。日期参数（A 股、对账）两端都包含。单次请求的区间上限：K 线 31 天、成交 7 天、A 股 20 年、质量结果 31 天、对账 366 天；超过返回 400，让调用方分段取，避免一个请求扫过大的范围。
+- 价格、数量、金额一律以**字符串**返回（如 `"98123.45000000"`），保持 `Decimal` 精度，不经过浮点。时间是带 `Z` 的 UTC ISO 字符串，日期是 `YYYY-MM-DD`。
+- 复权：`adjust=none` 返回不复权价；`qfq`、`hfq` 返回 §7.2 计算的前、后复权开高低收和所用因子，成交量、成交额不复权。复权表里还没有的日期，复权价为 `null`，不会被静默丢掉。
+
+### §13.2 分页
+
+键集分页（keyset），不用 OFFSET：游标是上一页最后一行排序键的编码（base64url 的 JSON，带端点名，防止拿 A 端点的游标去翻 B 端点）。下一页的条件是 `排序键 > 游标`，ClickHouse 按主键定位，第 1 页和第 1,000 页的代价相同。每次多取一行判断是否还有下一页，`next_cursor` 为 `null` 表示取完。成交按 `trade_id` 翻页，即 §5.4 的去重键，翻页过程中有新数据写入也不会漏行或重复。
+
+### §13.3 参数校验与错误码
+
+错误一律返回 `{"error": {"code": ..., "message": ..., "details": [...]}}`。
+
+| HTTP | `code` | 情形 |
+|---|---|---|
+| 400 | `invalid_param` | 参数格式不对、缺必填、`limit` 超上限、`start ≥ end`（FastAPI 的 422 统一改成 400） |
+| 400 | `range_too_large` | 区间超过上面的上限 |
+| 400 | `invalid_cursor` | 游标解不开或属于别的端点 |
+| 404 | `not_found` | 路径不存在 |
+| 503 | `overloaded` | 正在执行的查询数达到上限，2 秒内等不到名额 |
+| 503 | `db_unavailable` | 连不上 ClickHouse |
+| 504 | `db_timeout` | 查询超过 `max_execution_time` |
+| 500 | `internal` | 其他错误；响应里不带 SQL 和堆栈，详情只写服务日志 |
+
+交易对、代码、交易所名在校验阶段按正则限定（如 `^[A-Z0-9]{2,15}-[A-Z0-9]{2,15}(-SWAP)?$`、`^(sh|sz|bj)\.\d{6}$`），之后全部作为 ClickHouse 服务端参数（`{name:Type}`）传入，SQL 文本里不拼接任何请求内容。
+
+### §13.4 只读与对采集的保护
+
+服务和采集共用一个 ClickHouse，查询不能影响写入：
+
+- 每个请求带 `readonly=2`：ClickHouse 拒绝一切写入和 DDL（错误 164 `READONLY`），即使代码有漏洞也写不进去。没有另建只读用户，是因为不改正式库的用户配置；生产部署可以再加一个 `readonly` 用户，两层都生效。
+- 每个查询 `max_execution_time=10` 秒、`max_memory_usage=1 GiB`。
+- 同时在执行的查询数上限 8（信号量，可配置），超出的请求最多等 2 秒，等不到返回 503，而不是把压力传给 ClickHouse。
+
+### §13.5 缓存与失效策略
+
+进程内 LRU + TTL 缓存，存序列化好的响应体：键是路径加排序后的查询参数，默认 TTL 5 秒、最多 512 条，单条超过 4 MiB 的响应不缓存，只缓存 200 响应。响应头 `X-Cache: HIT|MISS`。
+
+失效只靠 TTL，不做写入时主动失效。原因：写入方（采集器、Airflow 任务、回补）是别的进程，查询服务看不到写入事件；而数据本身是“只追加 + ReplacingMergeTree 按版本覆盖”，一条数据最多晚 TTL 秒被看到。最坏情况：对账或回补改写了某天数据后，5 秒内同一个请求仍返回旧结果。这比采集链路本身的延迟目标（§10，P99 ≤ 1 秒写入，随后批量落库）宽松得多，对研究场景可以接受。`TICKTRACE_API_CACHE_TTL=0` 关闭缓存。多进程部署时每个进程各有一份缓存，互不影响正确性。
+
+### §13.6 服务目标值（先定目标，实测写入 `results/m7/bench_api.json`）
+
+压测条件：单个 uvicorn 进程，客户端固定并发 16，固定查询集合（K 线一天 1,440 行、成交一页 1,000 行、A 股日线一年三种复权、质量结果、对账，按固定顺序轮流），每轮 30 秒，数据来自正在采集的 ClickHouse（只读）。
+
+| 指标 | 条件 | 目标 |
+|---|---|---|
+| 吞吐 | 关闭缓存 | ≥ 100 QPS |
+| 延迟 P50 | 关闭缓存 | ≤ 50 ms |
+| 延迟 P99 | 关闭缓存 | ≤ 300 ms |
+| 延迟 P99 | 开启缓存（TTL 5 秒） | ≤ 50 ms |
+| 错误率 | 两种情况 | 0 |
+| 数据一致 | 客户端翻页取回某交易对一天的全部成交 | 行数、trade_id 集合与 `trades FINAL` 完全一致 |
