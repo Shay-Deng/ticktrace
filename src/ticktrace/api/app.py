@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ticktrace.api import errors, models, queries
 from ticktrace.api.cache import TTLCache
@@ -67,6 +68,28 @@ def dumps(payload: Any) -> bytes:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
 
 
+class ServerTiming:
+    """ASGI 中间件：响应头 `Server-Timing: app;dur=毫秒`，区分服务端耗时与网络、排队耗时。"""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        t0 = time.perf_counter()
+
+        async def timed_send(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                ms = (time.perf_counter() - t0) * 1000
+                timing = (b"server-timing", f"app;dur={ms:.2f}".encode())
+                message["headers"] = [*message.get("headers", []), timing]
+            await send(message)
+
+        await self.app(scope, receive, timed_send)
+
+
 def create_app(db: Database | None = None, cfg: ApiConfig | None = None) -> FastAPI:
     cfg = cfg or ApiConfig()
     database: Database = db if db is not None else ClickHouseDB(cfg)
@@ -80,18 +103,15 @@ def create_app(db: Database | None = None, cfg: ApiConfig | None = None) -> Fast
         ),
     )
     errors.install(app)
+    app.add_middleware(ServerTiming)
     app.state.cache = cache
     app.state.db = database
 
     def cached(request: Request, compute: Callable[[], Any]) -> Response:
         """按路径和排序后的参数缓存序列化好的响应体，只缓存成功的响应。"""
         key = request.url.path + "?" + urlencode(sorted(request.query_params.multi_items()))
-        body = cache.get(key)
-        if body is not None:
-            return Response(body, media_type="application/json", headers={"X-Cache": "HIT"})
-        body = dumps(compute())
-        cache.put(key, body)
-        return Response(body, media_type="application/json", headers={"X-Cache": "MISS"})
+        body, status = cache.get_or_compute(key, lambda: dumps(compute()))
+        return Response(body, media_type="application/json", headers={"X-Cache": status})
 
     @app.get("/health", response_model=models.Health, tags=["运维"], summary="健康检查")
     def health() -> JSONResponse:
@@ -113,6 +133,7 @@ def create_app(db: Database | None = None, cfg: ApiConfig | None = None) -> Fast
                     "entries": len(cache),
                     "hits": stats.hits,
                     "misses": stats.misses,
+                    "coalesced": stats.coalesced,
                 },
             }
         )

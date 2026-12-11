@@ -94,9 +94,9 @@ def summary(lat: list[float]) -> dict[str, Any]:
 
 async def load(
     base: str, urls: list[tuple[str, str]], concurrency: int, seconds: float
-) -> tuple[list[tuple[str, int, float, int, str]], float]:
+) -> tuple[list[tuple[str, int, float, int, str, float]], float]:
     """concurrency 个协程各自按固定顺序循环请求（起点错开），直到时间到。"""
-    out: list[tuple[str, int, float, int, str]] = []
+    out: list[tuple[str, int, float, int, str, float]] = []
     limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
     async with httpx.AsyncClient(base_url=base, timeout=30, limits=limits) as client:
         deadline = time.perf_counter() + seconds
@@ -110,7 +110,9 @@ async def load(
                 r = await client.get(url)
                 body = await r.aread()
                 ms = (time.perf_counter() - t0) * 1000
-                out.append((name, r.status_code, ms, len(body), r.headers.get("x-cache", "")))
+                # Server-Timing 是服务端从收到请求到开始发响应的耗时
+                server_ms = float(r.headers.get("server-timing", "app;dur=nan").split("=")[1])
+                out.append((name, r.status_code, ms, len(body), r.headers.get("x-cache", ""), server_ms))
 
         t0 = time.perf_counter()
         await asyncio.gather(*(worker(k) for k in range(concurrency)))
@@ -167,11 +169,12 @@ def run_mode(args: argparse.Namespace, mode: str, urls_holder: list[Any]) -> dic
     errors = [s for s in samples if s[1] != 200]
     by_ep: dict[str, list[float]] = defaultdict(list)
     bytes_by_ep: dict[str, int] = defaultdict(int)
-    for name, status, ms, size, _ in samples:
+    for name, status, ms, size, _, _ in samples:
         if status == 200:
             by_ep[name].append(ms)
             bytes_by_ep[name] += size
-    hits = sum(1 for s in samples if s[4] == "HIT")
+    hits = sum(1 for s in samples if s[4] in ("HIT", "COALESCED"))
+    cache_status = {k: sum(1 for s in samples if s[4] == k) for k in ("HIT", "COALESCED", "MISS")}
     ok = sorted(s[2] for s in samples if s[1] == 200)
     total = summary(ok)
     res = {
@@ -183,6 +186,8 @@ def run_mode(args: argparse.Namespace, mode: str, urls_holder: list[Any]) -> dic
         "elapsed_s": round(elapsed, 3),
         "qps": round(len(samples) / elapsed, 1),
         "latency": total,
+        "server_latency": summary(sorted(s[5] for s in samples if s[1] == 200)),
+        "cache_status": cache_status,
         "cache_hit_ratio": round(hits / len(samples), 4) if samples else None,
         "mb_per_s": round(sum(s[3] for s in samples) / elapsed / 1e6, 2),
         # 压测客户端与服务进程各自用了多少 CPU 秒（服务进程含启动和预热）

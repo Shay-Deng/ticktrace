@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import threading
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -314,3 +315,54 @@ def test_openapi_lists_endpoints() -> None:
         "/v1/reconcile/daily",
     }
     assert "400" in spec["paths"]["/v1/trades"]["get"]["responses"]
+
+
+def test_cache_coalesces_concurrent_misses() -> None:
+    cache = TTLCache(ttl=60, max_entries=8, max_bytes=1 << 20)
+    started, release = threading.Event(), threading.Event()
+    computed: list[int] = []
+
+    def slow() -> bytes:
+        computed.append(1)
+        started.set()
+        release.wait(5)
+        return b"body"
+
+    results: list[tuple[bytes, str]] = []
+    first = threading.Thread(target=lambda: results.append(cache.get_or_compute("k", slow)))
+    first.start()
+    started.wait(5)
+    others = [
+        threading.Thread(target=lambda: results.append(cache.get_or_compute("k", slow))) for _ in range(5)
+    ]
+    for t in others:
+        t.start()
+    release.set()
+    for t in [first, *others]:
+        t.join()
+    # 6 个同时到达的相同请求只计算一次
+    assert len(computed) == 1
+    assert {b for b, _ in results} == {b"body"}
+    assert sorted(s for _, s in results).count("MISS") == 1
+    assert cache.stats.coalesced + cache.stats.hits == 5
+    assert cache._inflight == {}
+
+
+def test_cache_compute_error_releases_key() -> None:
+    cache = TTLCache(ttl=60, max_entries=8, max_bytes=1 << 20)
+
+    def boom() -> bytes:
+        raise RuntimeError("x")
+
+    with pytest.raises(RuntimeError):
+        cache.get_or_compute("k", boom)
+    assert cache.get_or_compute("k", lambda: b"ok") == (b"ok", "MISS")
+    assert cache.get_or_compute("k", lambda: b"no") == (b"ok", "HIT")
+    off = TTLCache(ttl=0, max_entries=8, max_bytes=1)
+    assert off.get_or_compute("k", lambda: b"ok") == (b"ok", "MISS")
+
+
+def test_server_timing_header() -> None:
+    r = make(FakeDB()).get("/v1/candles", params=TRADES_Q)
+    assert r.headers["server-timing"].startswith("app;dur=")
+    assert float(r.headers["server-timing"].split("=")[1]) >= 0
