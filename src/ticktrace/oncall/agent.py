@@ -21,6 +21,12 @@ from ticktrace.oncall.privacy import scrub
 from ticktrace.oncall.report import SUBMIT_TOOL, Evidence, parse_submit
 
 SDK_PREFIX = re.compile(r"^Error executing tool \w+: ")
+# 两个时间列直接相减（例如 recv_ts - exch_ts）：ClickHouse 给的是秒，常被误当成毫秒
+TIME_DIFF = re.compile(r"\b\w*_(?:ts|at)\s*-\s*\w*_(?:ts|at)\b", re.IGNORECASE)
+TIME_DIFF_NOTE = (
+    "\n注意：这条 SQL 把两个时间列直接相减，ClickHouse 给出的单位是秒（可带小数），不是毫秒；"
+    "要毫秒请用 dateDiff('millisecond', 早的列, 晚的列)。"
+)
 PYDANTIC_URL = re.compile(r"\n\s*For further information visit \S+")
 # 这几类算"非法调用"，连续出现到上限就强制收尾
 INVALID = frozenset({"bad_json", "unknown_tool", "invalid_args", "no_tool_call", "invalid_report"})
@@ -39,7 +45,7 @@ class Limits:
     keep_recent_tools: int = 4
     compressed_chars: int = 600
     # 模型调用达到这个次数后，在工具结果后提醒剩余预算
-    nudge_after: int = 8
+    nudge_after: int = 5
 
 
 @dataclass(slots=True)
@@ -131,6 +137,8 @@ class ToolSession:
             payload = r.structured_content if r.structured_content is not None else {}
             text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
             outcome, ok = "ok", True
+            if name == "run_sql" and TIME_DIFF.search(str(args.get("sql", ""))):
+                text = self.clip(text) + TIME_DIFF_NOTE
         ev = Evidence(
             id=f"E{len(self.evidence) + 1}",
             tool=name,
@@ -189,7 +197,9 @@ async def run_agent(
     price: Price,
     limits: Limits,
     clock: Callable[[], float] = time.monotonic,
+    review: Callable[[dict[str, Any]], list[str]] | None = None,
 ) -> Outcome:
+    """review：提交时的复核，返回意见就把意见回给模型、让它再交一次；每次运行只复核一次。"""
     usage = Usage()
     trajectory: list[dict[str, Any]] = []
     messages: list[dict[str, Any]] = [
@@ -200,6 +210,7 @@ async def run_agent(
     t0 = clock()
     consecutive = 0
     stop: str | None = None
+    reviewed = False
 
     async def ask(tool_list: list[dict[str, Any]], choice: Any, phase: str) -> dict[str, Any]:
         res = await model.complete(messages, tool_list, choice)
@@ -271,6 +282,18 @@ async def run_agent(
                 raw = call["function"].get("arguments") or ""
                 if name == "submit_report":
                     v = parse_submit(raw)
+                    objections = review(v.report) if v.report and review and not reviewed else []
+                    if objections:
+                        reviewed = True
+                        progressed = True
+                        messages.append(
+                            _tool_msg(
+                                call["id"],
+                                "[review] 提交前复核：" + " ".join(objections) + " 请重新判断后再提交。",
+                            )
+                        )
+                        note(call, "review", {"objections": objections})
+                        continue
                     if v.report:
                         submitted = v.report
                         progressed = True
@@ -326,7 +349,8 @@ async def run_agent(
                 used = usage.prompt_tokens + usage.completion_tokens
                 messages[-1]["content"] += (
                     f"\n（预算提醒：已调用模型 {usage.model_calls} 次，上限 {limits.max_steps} 次；"
-                    f"已用 token {used:,}，上限 {limits.max_tokens:,}。证据够了就调用 submit_report。）"
+                    f"已用 token {used:,}，上限 {limits.max_tokens:,}。如果规则发现和已有证据已经能回答问题，"
+                    "现在就调用 submit_report；不要重复确认已经给出的事实。）"
                 )
         if submitted is not None:
             stop = "submitted"

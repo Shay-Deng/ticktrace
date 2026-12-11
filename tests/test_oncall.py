@@ -612,3 +612,35 @@ def test_numbers_in_json_arrays() -> None:
 
     assert numbers('[1105246138,1105281802,35665,"open"]') == [1105246138.0, 1105281802.0, 35665.0]
     assert numbers("共 1,234,567.5 笔") == [1234567.5]
+
+
+async def test_review_asks_once_then_accepts(tmp_path: Path) -> None:
+    # 假 Prometheus 有告警在触发：报"没有问题"会被复核一次，原样再交就接受
+    quiet = {**GOOD_REPORT, "status": "no_incident", "category": "none"}
+    doc, trace, model = await run(tmp_path, [submit(quiet), submit(quiet)])
+    assert doc["run"]["stop_reason"] == "submitted"
+    assert doc["report"]["status"] == "no_incident"
+    msg = tool_messages(model, 1)[-1]
+    assert msg.startswith("[review] 提交前复核：")
+    assert "告警 LatencyP99High 正在触发" in msg
+    assert [t["outcome"] for t in trace if t.get("type") == "tool"] == ["review", "submitted"]
+    assert doc["run"]["usage"]["invalid_calls"] == 0
+
+
+async def test_review_lets_model_change_its_mind(tmp_path: Path) -> None:
+    quiet = {**GOOD_REPORT, "status": "no_incident", "category": "host_sleep"}
+    doc, _, model = await run(tmp_path, [submit(quiet), submit()])
+    assert doc["report"]["status"] == "incident"
+    assert "category 应为 none" in tool_messages(model, 1)[-1]
+
+
+async def test_time_column_subtraction_gets_unit_note(tmp_path: Path) -> None:
+    script = [
+        calls(("run_sql", {"sql": "SELECT quantile(0.99)(recv_ts - exch_ts) FROM trades"})),
+        calls(("run_sql", {"sql": "SELECT dateDiff('millisecond', exch_ts, recv_ts) FROM trades"})),
+        submit(),
+    ]
+    _, _, model = await run(tmp_path, script)
+    first, second = tool_messages(model, 2)[-2:]
+    assert "单位是秒" in first
+    assert "单位是秒" not in second

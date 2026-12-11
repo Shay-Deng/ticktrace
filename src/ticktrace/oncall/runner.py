@@ -14,7 +14,7 @@ from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from ticktrace.oncall.agent import Limits, Outcome, ToolSession, run_agent
-from ticktrace.oncall.facts import health_calls, rule_findings, schema_brief
+from ticktrace.oncall.facts import health_calls, review_submission, rule_findings, schema_brief
 from ticktrace.oncall.model import ChatModel
 from ticktrace.oncall.pricing import Price
 from ticktrace.oncall.prompt import Trigger, day_window, system_prompt, task_text
@@ -68,9 +68,19 @@ def pregather_calls(trigger: Trigger) -> list[tuple[str, dict[str, Any]]]:
     return calls
 
 
-def evidence_block(evidence: list[Evidence]) -> str:
+# 规则先判的每条证据在第一条消息里最多放这么多字符：这条消息每一轮都会重发，要点已由"规则发现"列出；
+# 完整输出仍在报告的证据表里
+PRE_EVIDENCE_CHARS = 2_000
+
+
+def evidence_block(evidence: list[Evidence], max_chars: int = PRE_EVIDENCE_CHARS) -> str:
+    def body(e: Evidence) -> str:
+        if len(e.text) <= max_chars:
+            return e.text
+        return e.text[:max_chars] + f"…（截断，共 {len(e.text)} 字符；需要细节请用更窄的条件查询）"
+
     return "\n\n".join(
-        f"[{e.id}] {e.tool} {json.dumps(e.args, ensure_ascii=False)}\n{e.text}" for e in evidence
+        f"[{e.id}] {e.tool} {json.dumps(e.args, ensure_ascii=False)}\n{body(e)}" for e in evidence
     )
 
 
@@ -108,9 +118,16 @@ async def run_oncall(
         )
         schema = schema_brief(await session.peek("sql_schema", {}))
         system = system_prompt()
-        task = task_text(trigger, evidence_block(pre), findings=findings, schema=schema)
+        task = task_text(trigger, evidence_block(pre), findings=[f.text for f in findings], schema=schema)
         outcome: Outcome = await run_agent(
-            model, session, tools, system=system, task=task, price=price, limits=limits
+            model,
+            session,
+            tools,
+            system=system,
+            task=task,
+            price=price,
+            limits=limits,
+            review=lambda report: review_submission(report, findings),
         )
     evidence = session.evidence
     if outcome.submitted is not None:

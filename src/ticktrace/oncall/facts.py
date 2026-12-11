@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -27,6 +28,15 @@ OPS_TABLES = (
     "book_resyncs",
 )
 TYPE_ARGS = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
+# warn 级规则"每天万分之几的失败是正常的"（值班手册）；单次运行失败率到这个量级的十倍才算需要交代的异常
+MATERIAL_FAIL_RATE = 0.001
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    text: str
+    # 是否表示数据或服务确有异常（缺数据、断档未补齐、告警触发等）；结论为"没有问题"时要复核
+    material: bool = True
 
 
 def ch_ts(ts: datetime) -> str:
@@ -152,30 +162,34 @@ def _silent_ranges(hours: list[datetime], end: datetime) -> list[tuple[datetime,
 
 def rule_findings(
     evidence: list[Evidence], *, day: str | None, window_end: datetime, alert: bool
-) -> list[str]:
+) -> list[Finding]:
     """从规则先判的证据里整理出需要模型逐条交代的事实。只整理，不下结论。"""
-    out: list[str] = []
+    out: list[Finding] = []
     for ev in evidence:
         p = _payload(ev)
         if ev.tool == "daily_report" and ev.outcome == "tool_error" and "[not_found]" in ev.text and day:
-            out.append(f"没有交易日 {day} 的日报（{ev.id}）。")
+            out.append(Finding(f"没有交易日 {day} 的日报（{ev.id}）。"))
         elif ev.tool == "reconcile_status" and isinstance(p, dict):
             rows = _rows(p)
             if day and not any(str(r.get("trade_date")) == day for r in rows):
-                out.append(f"交易日 {day} 没有对账记录（{ev.id}）。")
+                out.append(Finding(f"交易日 {day} 没有对账记录（{ev.id}）。"))
             for r in rows:
                 if r.get("passed") is False:
                     out.append(
-                        f"{r.get('trade_date')} {r.get('inst_id')} 对账未通过，"
-                        f"完整率 {r.get('completeness')}（{ev.id}）。"
+                        Finding(
+                            f"{r.get('trade_date')} {r.get('inst_id')} 对账未通过，"
+                            f"完整率 {r.get('completeness')}（{ev.id}）。"
+                        )
                     )
         elif ev.tool == "active_alerts" and isinstance(p, dict):
             for a in p.get("alerts") or []:
                 if a.get("state") == "firing":
                     out.append(
-                        f"告警 {a.get('alert')} 正在触发（{a.get('severity')}），"
-                        f"标签 {json.dumps(a.get('labels') or {}, ensure_ascii=False)}，"
-                        f"当前值 {a.get('value')}（{ev.id}）。"
+                        Finding(
+                            f"告警 {a.get('alert')} 正在触发（{a.get('severity')}），"
+                            f"标签 {json.dumps(a.get('labels') or {}, ensure_ascii=False)}，"
+                            f"当前值 {a.get('value')}（{ev.id}）。"
+                        )
                     )
         elif ev.tool == "quality_results" and isinstance(p, dict):
             # 每条未通过的规则给出失败率最高的一次运行（每次运行一行，失败率按同一行算，不跨运行相加）。
@@ -195,17 +209,23 @@ def rule_findings(
                     worst[rule] = r
             for rule, r in worst.items():
                 out.append(
-                    f"质量规则 {rule}（{r.get('severity')} 级，范围 {r.get('scope')}）"
-                    f"未通过 {runs[rule]} 次；"
-                    f"失败率最高的一次 {r.get('failed_rows')}/{r.get('checked_rows')} = {_rate(r):.4%}"
-                    f"（{r.get('started_at')}）（{ev.id}）。"
+                    Finding(
+                        f"质量规则 {rule}（{r.get('severity')} 级，范围 {r.get('scope')}）"
+                        f"未通过 {runs[rule]} 次；"
+                        f"失败率最高的一次 {r.get('failed_rows')}/{r.get('checked_rows')} = {_rate(r):.4%}"
+                        f"（{r.get('started_at')}）（{ev.id}）。",
+                        material=r.get("severity") == "error" or _rate(r) >= MATERIAL_FAIL_RATE,
+                    )
                 )
         elif ev.tool == "host_power_log" and isinstance(p, dict):
             for s in p.get("asleep_periods") or []:
                 span = f"{s.get('hours')} 小时，" if s.get("end") else ""
                 out.append(
-                    f"主机睡眠 {s.get('start')} → {s.get('end') or '窗口结束时仍在睡'}"
-                    f"（{span}{s.get('sleep_reason')}）（{ev.id}）。"
+                    Finding(
+                        f"主机睡眠 {s.get('start')} → {s.get('end') or '窗口结束时仍在睡'}"
+                        f"（{span}{s.get('sleep_reason')}）（{ev.id}）。",
+                        material=False,
+                    )
                 )
         elif ev.tool == "run_sql" and isinstance(p, dict):
             sql = str(ev.args.get("sql", ""))
@@ -213,9 +233,12 @@ def rule_findings(
             if "FROM gaps" in sql:
                 for r in rows:
                     out.append(
-                        f"{r.get('inst_id')} 有 {r.get('gaps')} 个未补齐的断档：status={r.get('status')}，"
-                        f"fill_method={r.get('fill_method') or '（空）'}，缺 {r.get('missing_ids')} 个编号，"
-                        f"已补 {r.get('filled_rows')} 笔（{ev.id}）。"
+                        Finding(
+                            f"{r.get('inst_id')} 有 {r.get('gaps')} 个未补齐的断档："
+                            f"status={r.get('status')}，fill_method={r.get('fill_method') or '（空）'}，"
+                            f"缺 {r.get('missing_ids')} 个编号，"
+                            f"已补 {r.get('filled_rows')} 笔（{ev.id}）。"
+                        )
                     )
             elif "ws_trades" in sql:
                 by_inst: dict[str, list[datetime]] = {}
@@ -224,11 +247,13 @@ def rule_findings(
                 for inst, hours in sorted(by_inst.items()):
                     for a, b in _silent_ranges(hours, window_end):
                         out.append(
-                            f"{inst} 在 {_iso(a)} 到 {_iso(b)} 之间没有实时（ws）成交"
-                            f"（{int((b - a).total_seconds() // 3600)} 小时）（{ev.id}）。"
+                            Finding(
+                                f"{inst} 在 {_iso(a)} 到 {_iso(b)} 之间没有实时（ws）成交"
+                                f"（{int((b - a).total_seconds() // 3600)} 小时）（{ev.id}）。"
+                            )
                         )
             elif "FROM trades" in sql and not alert and not rows and day:
-                out.append(f"交易日 {day} 在 trades 里没有任何成交（{ev.id}）。")
+                out.append(Finding(f"交易日 {day} 在 trades 里没有任何成交（{ev.id}）。"))
     return out
 
 
@@ -246,3 +271,27 @@ def schema_brief(evidence: Evidence | None) -> str:
         tag = "可加 FINAL" if table in final else "不能加 FINAL"
         lines.append(f"- {table}（{tag}）：" + ", ".join(f"{c} {TYPE_ARGS.sub('', t)}" for c, t in cols))
     return "\n".join(lines)
+
+
+def review_submission(report: dict[str, Any], findings: list[Finding]) -> list[str]:
+    """提交前的复核：字段互相矛盾，或者结论是"没有问题"而规则发现里有异常时，返回要模型重新考虑的意见。
+
+    只提一次意见（由循环保证），模型复核后原样再交也接受：结论仍由模型负责，这里不改它。
+    """
+    status, category = report.get("status"), report.get("category")
+    out = []
+    if status == "no_incident" and category != "none":
+        out.append(f"status 为 no_incident 时 category 应为 none，现在是 {category}。")
+    if status in ("incident", "insufficient_evidence") and category == "none":
+        out.append(f"status 为 {status} 时 category 不能是 none。")
+    material = [f.text for f in findings if f.material]
+    if status == "no_incident" and material:
+        out.append(
+            "规则发现里有以下异常："
+            + " ".join(material)
+            + " 按 status 规则，数据缺失、断档未补齐、对账未通过、"
+            "质量规则大量失败、告警正在触发，即使原因已知、以后能兜底，也属于 incident；"
+            "异常存在但既不能复现也无法解释时填 insufficient_evidence。"
+            "如果复核后仍认为没有问题，请在 observations 里逐条写明理由再提交。"
+        )
+    return out

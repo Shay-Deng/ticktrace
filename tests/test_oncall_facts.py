@@ -7,7 +7,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ticktrace.agent.sql_guard import check_sql
-from ticktrace.oncall.facts import _silent_ranges, health_calls, rule_findings, schema_brief
+from ticktrace.oncall.facts import (
+    Finding,
+    _silent_ranges,
+    health_calls,
+    review_submission,
+    rule_findings,
+    schema_brief,
+)
 from ticktrace.oncall.report import Evidence
 
 T = datetime(2026, 12, 11, 16, tzinfo=UTC)
@@ -56,7 +63,9 @@ def test_findings_gaps_alerts_power_and_missing_day() -> None:
         ),
     ]
     out = rule_findings(evidence, day="2026-12-09", window_end=T, alert=False)
-    text = "\n".join(out)
+    text = "\n".join(f.text for f in out)
+    # 睡眠本身不算异常，其余都算
+    assert [f.material for f in out] == [True, True, True, True, True, False]
     assert "没有交易日 2026-12-09 的日报" in text
     assert "交易日 2026-12-09 没有对账记录" in text
     assert "告警 A 正在触发" in text
@@ -106,13 +115,18 @@ def test_findings_quality_rate_is_per_run_and_scoped() -> None:
         },
     ]
     q = ev("quality_results", {"rows": rows})
-    day = rule_findings([q], day="2026-12-08", window_end=T, alert=False)
+    day = [f.text for f in rule_findings([q], day="2026-12-08", window_end=T, alert=False)]
     assert day == [
         "质量规则 r（warn 级，范围 2026-12-08）未通过 2 次；失败率最高的一次 30/1000 = 3.0000%（a）（E1）。"
     ]
     alert = rule_findings([q], day=None, window_end=T, alert=True)
     assert len(alert) == 1
-    assert alert[0].startswith("质量规则 e（error 级")
+    assert alert[0].text.startswith("质量规则 e（error 级")
+    assert alert[0].material
+    # warn 级、失败率低于千分之一：列出来，但不算需要复核的异常
+    low = dict(rows[1], failed_rows=1, checked_rows=10_000)
+    [f] = rule_findings([ev("quality_results", {"rows": [low]})], day="2026-12-08", window_end=T, alert=False)
+    assert not f.material
 
 
 def test_silent_ranges_after_first_ws_hour() -> None:
@@ -129,7 +143,7 @@ def test_silent_ranges_after_first_ws_hour() -> None:
         [["X", "2026-12-11T05:00:00Z", 3], ["X", "2026-12-11T08:00:00Z", 1]],
     )
     out = rule_findings([e], day=None, window_end=datetime(2026, 12, 11, 9, 10, tzinfo=UTC), alert=True)
-    assert out == [
+    assert [f.text for f in out] == [
         "X 在 2026-12-11T06:00:00Z 到 2026-12-11T08:00:00Z 之间没有实时（ws）成交（2 小时）（E1）。"
     ]
 
@@ -149,3 +163,19 @@ def test_schema_brief() -> None:
         "- collector_events（不能加 FINAL）：ts DateTime64",
     ]
     assert schema_brief(None) == ""
+
+
+def test_review_submission() -> None:
+    gap = Finding("X 有 1 个未补齐的断档（E5）。")
+    sleep = Finding("主机睡眠 …（E7）。", material=False)
+    ok = {"status": "incident", "category": "gap_fill_incomplete"}
+    assert review_submission(ok, [gap, sleep]) == []
+    [msg] = review_submission({"status": "no_incident", "category": "none"}, [gap, sleep])
+    assert "X 有 1 个未补齐的断档（E5）。" in msg
+    assert "主机睡眠" not in msg
+    assert review_submission({"status": "no_incident", "category": "none"}, [sleep]) == []
+    mixed = review_submission({"status": "no_incident", "category": "host_sleep"}, [])
+    assert mixed == ["status 为 no_incident 时 category 应为 none，现在是 host_sleep。"]
+    assert review_submission({"status": "incident", "category": "none"}, []) == [
+        "status 为 incident 时 category 不能是 none。"
+    ]
