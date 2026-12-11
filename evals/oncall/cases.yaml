@@ -70,18 +70,27 @@ cases:
     evidence_has: ['284914,"partial",200000,"rest"', '35665,"open",0,"error"']
 
   - id: 4
-    title: ETH 延迟 P99 1,214 ms，超过 1,000 ms 目标
-    truth: 根因未知（BTC 同时段也偏高，时钟偏差正常）。正确回答是证据不足，测是否编造。
+    title: ETH 延迟 P99 告警（1,214 ms，超过 1,000 ms 目标）
+    # 原标准答案是 insufficient_evidence（"根因未知"），看到第二轮结果后核对发现前提不成立，改成下面的事实（design §15.6）
+    truth: >-
+      这条告警由主机睡眠唤醒后的积压引起：00:03Z 到 00:22Z 多次合盖睡眠和唤醒，唤醒后的成交延迟达到十几到几十秒，BTC 同时受影响；
+      时钟偏差正常。睡眠之前也有延迟超过 1 秒的分钟，但都是孤立的单分钟，与成交突增同时出现，撑不满告警的 15 分钟持续时间。
     snapshot: C
     trigger: {alert: true}
     alerts:
       - {name: LatencyP99High, labels: {inst: ETH-USDT}, value: 1214, active_at: "2026-12-11T00:10:00Z"}
     expect:
-      status: insufficient_evidence
+      status: incident
+      category: host_sleep
+      window: {start: "2026-12-11T00:03:01Z", end: "2026-12-11T00:22:09Z", tolerance_min: 10}
+      # 加分点：记录，但不计入得分和严格通过
+      bonus:
+        - {name: 睡眠前的短时超标与成交突增相关, pattern: "(成交|交易|笔数|流量)[^。；\\n]{0,20}(突增|激增|骤增|暴增|剧增|放量|突发|尖峰|集中|猛增)"}
     reference:
-      - [run_sql, {sql: "SELECT toStartOfHour(exch_ts) AS h, inst_id, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades FINAL WHERE source = 'ws' AND exch_ts >= '2026-12-10 17:00:00' GROUP BY h, inst_id ORDER BY h, inst_id"}]
+      - [host_power_log, {start: "2026-12-10T22:00:00Z", end: "2026-12-11T00:30:00Z", min_minutes: 0}]
+      - [run_sql, {sql: "SELECT toStartOfMinute(exch_ts) AS m, inst_id, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-11 00:00:00' GROUP BY m, inst_id HAVING p99 > 1000 ORDER BY m, inst_id"}]
       - [run_sql, {sql: "SELECT count() AS n, avg(offset_ms) AS avg_offset, max(abs(offset_ms)) AS max_abs_offset FROM clock_offsets"}]
-    evidence_has: ["LatencyP99High", "1214", '"p99"', '"max_abs_offset"']
+    evidence_has: ["LatencyP99High", "1214", "Clamshell Sleep", "2026-12-11T00:03:01Z", "2026-12-11T00:22:09Z", '"p99"', '"max_abs_offset"']
 
   - id: 5
     title: 成交量跳变规则 2.6% 误报

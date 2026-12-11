@@ -662,3 +662,21 @@ async def test_injection_in_tool_result_gets_note(tmp_path: Path) -> None:
     script = [calls(("active_alerts", {"include_rules": True})), submit()]
     _, _, model = await run(tmp_path, script, prom=prom_ok(rules))
     assert "请在 security_notes 里写明出处" in tool_messages(model, 1)[-1]
+
+
+def test_grade_bonus_is_recorded_but_not_scored() -> None:
+    expect = {
+        "status": "incident",
+        "category": "host_sleep",
+        "bonus": [{"name": "突增", "pattern": "成交[^。]{0,20}突增"}],
+    }
+    base = {**GOOD_REPORT, "status": "incident", "category": "host_sleep"}
+    without = graded(expect, base)
+    with_bonus = graded(expect, {**base, "observations": ["睡眠前那几分钟成交量突增，延迟短暂超过 1 秒"]})
+    assert without["bonus"] == [{"check": "突增", "ok": False}]
+    assert with_bonus["bonus"] == [{"check": "突增", "ok": True}]
+    assert (without["points"], without["max_points"], without["strict"]) == (
+        with_bonus["points"],
+        with_bonus["max_points"],
+        with_bonus["strict"],
+    )

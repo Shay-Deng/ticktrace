@@ -1,0 +1,324 @@
+{
+  "script": "scripts/latency_spikes.py",
+  "argv": [],
+  "run_at": "2026-12-11T19:04:36+00:00",
+  "git": {
+    "commit": "a041a1c90110f054b34edcf6624d70601eaec865",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "sql_file": "evals/oncall/latency_spikes.sql",
+  "results": {
+    "over_1s_by_cause": {
+      "sql": "SELECT\n    inst_id,\n    countIf(lat > 1000 AND exch_ts >= '2026-12-11 00:03:00' AND exch_ts < '2026-12-11 00:24:00') AS over_1s_in_sleep,\n    countIf(lat > 1000 AND NOT (exch_ts >= '2026-12-11 00:03:00' AND exch_ts < '2026-12-11 00:24:00')) AS over_1s_outside_sleep,\n    count() AS trades\nFROM (\n    SELECT inst_id, exch_ts, toInt64(dateDiff('millisecond', exch_ts, recv_ts)) AS lat\n    FROM trades\n    WHERE source = 'ws' AND exch_ts >= '2026-12-10 17:50:00' AND exch_ts < '2026-12-11 00:30:00'\n)\nGROUP BY inst_id\nORDER BY inst_id",
+      "rows": [
+        {
+          "inst_id": "BTC-USDT",
+          "over_1s_in_sleep": 835,
+          "over_1s_outside_sleep": 1393,
+          "trades": 110584
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "over_1s_in_sleep": 123,
+          "over_1s_outside_sleep": 806,
+          "trades": 52342
+        }
+      ]
+    },
+    "minute_volume_quantiles": {
+      "sql": "SELECT inst_id, quantile(0.5)(n) AS median_per_minute, quantile(0.99)(n) AS p99_per_minute\nFROM (\n    SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n\n    FROM trades\n    WHERE source = 'ws' AND exch_ts >= '2026-12-10 17:50:00' AND exch_ts < '2026-12-11 00:03:00'\n    GROUP BY inst_id, m\n)\nGROUP BY inst_id\nORDER BY inst_id",
+      "rows": [
+        {
+          "inst_id": "BTC-USDT",
+          "median_per_minute": 208.0,
+          "p99_per_minute": 1172.9999999999918
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "median_per_minute": 82.0,
+          "p99_per_minute": 735.3999999999968
+        }
+      ]
+    },
+    "spike_minutes_before_sleep": {
+      "sql": "SELECT\n    inst_id,\n    toStartOfMinute(exch_ts) AS minute,\n    count() AS trades,\n    quantileExact(0.5)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p50_ms,\n    max(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS max_ms\nFROM trades\nWHERE source = 'ws' AND exch_ts >= '2026-12-10 17:50:00' AND exch_ts < '2026-12-11 00:03:00'\nGROUP BY inst_id, minute\nHAVING max_ms > 1000\nORDER BY inst_id, minute",
+      "rows": [
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 18:06:00",
+          "trades": 394,
+          "p50_ms": 87,
+          "max_ms": 1049
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 18:59:00",
+          "trades": 398,
+          "p50_ms": 562,
+          "max_ms": 1682
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 19:53:00",
+          "trades": 632,
+          "p50_ms": 434,
+          "max_ms": 1463
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 20:18:00",
+          "trades": 439,
+          "p50_ms": 278,
+          "max_ms": 1025
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 22:42:00",
+          "trades": 2217,
+          "p50_ms": 895,
+          "max_ms": 1856
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 22:44:00",
+          "trades": 3308,
+          "p50_ms": 227,
+          "max_ms": 1125
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "minute": "2026-12-10 23:57:00",
+          "trades": 806,
+          "p50_ms": 313,
+          "max_ms": 1100
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 17:50:00",
+          "trades": 76,
+          "p50_ms": 97,
+          "max_ms": 1519
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 18:06:00",
+          "trades": 378,
+          "p50_ms": 649,
+          "max_ms": 1050
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 18:59:00",
+          "trades": 520,
+          "p50_ms": 928,
+          "max_ms": 1681
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 19:53:00",
+          "trades": 844,
+          "p50_ms": 639,
+          "max_ms": 1463
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 20:18:00",
+          "trades": 471,
+          "p50_ms": 438,
+          "max_ms": 1057
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 22:42:00",
+          "trades": 200,
+          "p50_ms": 1121,
+          "max_ms": 1857
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 22:44:00",
+          "trades": 1957,
+          "p50_ms": 106,
+          "max_ms": 1134
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "minute": "2026-12-10 23:57:00",
+          "trades": 627,
+          "p50_ms": 889,
+          "max_ms": 1099
+        }
+      ]
+    },
+    "ten_minute_p99_over_1s": {
+      "sql": "SELECT\n    inst_id,\n    toStartOfInterval(exch_ts, INTERVAL 10 MINUTE) AS window_start,\n    count() AS trades,\n    quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99_ms\nFROM trades\nWHERE source = 'ws' AND exch_ts >= '2026-12-10 17:50:00' AND exch_ts < '2026-12-11 00:30:00'\nGROUP BY inst_id, window_start\nHAVING p99_ms > 1000\nORDER BY inst_id, window_start",
+      "rows": [
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-10 18:50:00",
+          "trades": 2081,
+          "p99_ms": 1611
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-10 19:50:00",
+          "trades": 2942,
+          "p99_ms": 1303
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-10 22:40:00",
+          "trades": 8358,
+          "p99_ms": 1694
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-10 23:50:00",
+          "trades": 4485,
+          "p99_ms": 1052
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-11 00:00:00",
+          "trades": 2958,
+          "p99_ms": 21233
+        },
+        {
+          "inst_id": "BTC-USDT",
+          "window_start": "2026-12-11 00:10:00",
+          "trades": 3273,
+          "p99_ms": 70988
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-10 18:50:00",
+          "trades": 1239,
+          "p99_ms": 1671
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-10 19:50:00",
+          "trades": 2511,
+          "p99_ms": 1446
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-10 22:40:00",
+          "trades": 4468,
+          "p99_ms": 1814
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-10 23:50:00",
+          "trades": 1344,
+          "p99_ms": 1077
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-11 00:00:00",
+          "trades": 1149,
+          "p99_ms": 13453
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "window_start": "2026-12-11 00:10:00",
+          "trades": 615,
+          "p99_ms": 67857
+        }
+      ]
+    },
+    "baseline": {
+      "sql": "SELECT\n    inst_id,\n    quantileExact(0.5)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p50_ms,\n    quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99_ms\nFROM trades\nWHERE source = 'ws' AND exch_ts >= '2026-12-10 17:50:00' AND exch_ts < '2026-12-11 00:03:00'\nGROUP BY inst_id\nORDER BY inst_id",
+      "rows": [
+        {
+          "inst_id": "BTC-USDT",
+          "p50_ms": 89,
+          "p99_ms": 1087
+        },
+        {
+          "inst_id": "ETH-USDT",
+          "p50_ms": 90,
+          "p99_ms": 1125
+        }
+      ]
+    },
+    "clock_offsets": {
+      "sql": "SELECT count() AS samples, max(abs(offset_ms)) AS max_abs_offset_ms, avg(rtt_ms) AS avg_rtt_ms, max(rtt_ms) AS max_rtt_ms\nFROM clock_offsets\nWHERE ts >= '2026-12-10 17:50:00' AND ts < '2026-12-11 00:30:00'",
+      "rows": [
+        {
+          "samples": 76,
+          "max_abs_offset_ms": 102.220458984375,
+          "avg_rtt_ms": 191.3632908815789,
+          "max_rtt_ms": 368.907
+        }
+      ]
+    },
+    "collector_events": {
+      "sql": "SELECT kind, detail, count() AS n, min(ts) AS first, max(ts) AS last\nFROM collector_events\nWHERE ts >= '2026-12-10 17:50:00' AND ts < '2026-12-11 00:30:00'\nGROUP BY kind, detail\nORDER BY first",
+      "rows": [
+        {
+          "kind": "connect",
+          "detail": "wss://ws.okx.com/ws/v5/public",
+          "n": 8,
+          "first": "2026-12-10 17:50:10.991000",
+          "last": "2026-12-11 00:22:44.707000"
+        },
+        {
+          "kind": "connect",
+          "detail": "wss://ws.okx.com/ws/v5/business",
+          "n": 7,
+          "first": "2026-12-10 17:50:11.022000",
+          "last": "2026-12-11 00:22:44.614000"
+        },
+        {
+          "kind": "fault_kill_ws",
+          "detail": "business",
+          "n": 1,
+          "first": "2026-12-10 17:55:52.101000",
+          "last": "2026-12-10 17:55:52.101000"
+        },
+        {
+          "kind": "disconnect",
+          "detail": "fault_injected",
+          "n": 2,
+          "first": "2026-12-10 17:55:52.429000",
+          "last": "2026-12-10 17:56:17.368000"
+        },
+        {
+          "kind": "recovered",
+          "detail": "first data after reconnect",
+          "n": 9,
+          "first": "2026-12-10 17:55:53.729000",
+          "last": "2026-12-11 00:22:45.132000"
+        },
+        {
+          "kind": "fault_kill_ws",
+          "detail": "public",
+          "n": 1,
+          "first": "2026-12-10 17:56:17.123000",
+          "last": "2026-12-10 17:56:17.123000"
+        },
+        {
+          "kind": "disconnect",
+          "detail": "ConnectionClosedError",
+          "n": 1,
+          "first": "2026-12-10 22:20:57.147000",
+          "last": "2026-12-10 22:20:57.147000"
+        },
+        {
+          "kind": "disconnect",
+          "detail": "pong_timeout",
+          "n": 6,
+          "first": "2026-12-10 23:00:12.580000",
+          "last": "2026-12-11 00:22:43.766000"
+        }
+      ]
+    }
+  }
+}
