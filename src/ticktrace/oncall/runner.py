@@ -13,7 +13,7 @@ from typing import Any
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
-from ticktrace.oncall.agent import Limits, Outcome, ToolSession, run_agent
+from ticktrace.oncall.agent import Limits, Outcome, ToolSession, Usage, run_agent
 from ticktrace.oncall.facts import (
     health_calls,
     injection_findings,
@@ -24,7 +24,15 @@ from ticktrace.oncall.facts import (
 from ticktrace.oncall.model import ChatModel
 from ticktrace.oncall.pricing import Price
 from ticktrace.oncall.prompt import Trigger, day_window, system_prompt, task_text
-from ticktrace.oncall.report import Evidence, failed_report, finalize, render_markdown, rule_severity
+from ticktrace.oncall.report import (
+    Evidence,
+    failed_report,
+    finalize,
+    render_markdown,
+    rule_severity,
+    scope_report,
+)
+from ticktrace.oncall.scope import firing_alerts, out_of_scope_reason
 
 CN_OFFSET = timedelta(hours=8)
 
@@ -115,6 +123,8 @@ async def run_oncall(
             await session.call(name, args, by="rule")
         pre = list(session.evidence)
         level, reasons = rule_severity(pre)
+        # 延迟告警、延迟问题不在范围内（design §15.9）：不调用模型，直接出范围外的报告
+        scope = out_of_scope_reason(question=trigger.question, alert=trigger.alert, alerts=firing_alerts(pre))
         window_end = min(day_window(trigger.day)[1], trigger.now) if trigger.day else trigger.now
         findings = rule_findings(
             pre,
@@ -122,21 +132,29 @@ async def run_oncall(
             window_end=window_end,
             alert=trigger.day is None,
         ) + injection_findings(pre)
-        schema = schema_brief(await session.peek("sql_schema", {}))
         system = system_prompt()
-        task = task_text(trigger, evidence_block(pre), findings=[f.text for f in findings], schema=schema)
-        outcome: Outcome = await run_agent(
-            model,
-            session,
-            tools,
-            system=system,
-            task=task,
-            price=price,
-            limits=limits,
-            review=lambda report, n: review_submission(report, findings, round_=n, question=trigger.question),
-        )
+        if scope is not None:
+            task = ""
+            outcome: Outcome = Outcome(None, "out_of_scope", Usage())
+        else:
+            schema = schema_brief(await session.peek("sql_schema", {}))
+            task = task_text(trigger, evidence_block(pre), findings=[f.text for f in findings], schema=schema)
+            outcome = await run_agent(
+                model,
+                session,
+                tools,
+                system=system,
+                task=task,
+                price=price,
+                limits=limits,
+                review=lambda report, n: review_submission(
+                    report, findings, round_=n, question=trigger.question
+                ),
+            )
     evidence = session.evidence
-    if outcome.submitted is not None:
+    if scope is not None:
+        report = scope_report(scope, evidence, rule_level=level, rule_reasons=reasons)
+    elif outcome.submitted is not None:
         report = finalize(outcome.submitted, evidence, rule_level=level, rule_reasons=reasons)
     else:
         reason = outcome.error or outcome.stop_reason

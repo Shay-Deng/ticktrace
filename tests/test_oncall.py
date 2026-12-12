@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -24,10 +25,12 @@ from ticktrace.oncall.report import (
     filter_actions,
     finalize,
     parse_submit,
+    render_markdown,
     rule_severity,
     scan_injection,
 )
 from ticktrace.oncall.runner import pregather_calls, run_name, run_oncall, write_outputs
+from ticktrace.oncall.scope import firing_alerts, out_of_scope_reason
 
 from .test_agent_tools import RULES, FakeSqlDB, make_server, prom_ok
 
@@ -647,14 +650,18 @@ def test_numbers_in_json_arrays() -> None:
 
 
 async def test_review_asks_once_then_accepts(tmp_path: Path) -> None:
-    # 假 Prometheus 有告警在触发：报"没有问题"会被复核一次，原样再交就接受
+    # 规则发现里有异常（没有日报、没有对账）：报"没有问题"会被复核一次，原样再交就接受
     quiet = {**GOOD_REPORT, "status": "no_incident", "category": "none"}
     doc, trace, model = await run(tmp_path, [submit(quiet), submit(quiet)])
     assert doc["run"]["stop_reason"] == "submitted"
     assert doc["report"]["status"] == "no_incident"
     msg = tool_messages(model, 1)[-1]
     assert msg.startswith("[review] 提交前复核：")
-    assert "告警 LatencyP99High 正在触发" in msg
+    assert "没有交易日 2026-12-10 的日报" in msg
+    # 延迟告警不在范围内（design §15.9）：只记录，不作为要下结论的异常
+    assert "LatencyP99High" not in msg
+    task = model.calls[0]["messages"][1]["content"]
+    assert re.search(r"告警 LatencyP99High 正在触发.*这条告警不在值班范围内", task)
     assert [t["outcome"] for t in trace if t.get("type") == "tool"] == ["review", "submitted"]
     assert doc["run"]["usage"]["invalid_calls"] == 0
 
@@ -738,3 +745,61 @@ async def test_invalid_json_arguments_not_resent_verbatim(tmp_path: Path) -> Non
     assert json.loads(sent["tool_calls"][0]["function"]["arguments"]) == {"invalid_arguments": "{sql:"}
     first = next(t for t in trace if t.get("type") == "model")
     assert first["message"]["tool_calls"][0]["function"]["arguments"] == "{sql:"
+
+
+# ---------- 职责范围：延迟告警和延迟问题不处理（design §15.9） ----------
+
+
+def test_out_of_scope_reason() -> None:
+    assert out_of_scope_reason(question="ETH 延迟为什么高？", alert=False, alerts=[]) is not None
+    assert out_of_scope_reason(question="Latency P99 is high", alert=True, alerts=["GapNotFilled"])
+    only = out_of_scope_reason(question=None, alert=True, alerts=["LatencyP99High", "LatencyP99High"])
+    assert only is not None
+    assert only.startswith("正在触发的告警只有 LatencyP99High。")
+    # 同时有别的告警、没有告警、每日检查：照常排查
+    assert out_of_scope_reason(question=None, alert=True, alerts=["LatencyP99High", "GapNotFilled"]) is None
+    assert out_of_scope_reason(question=None, alert=True, alerts=[]) is None
+    assert out_of_scope_reason(question=None, alert=False, alerts=["LatencyP99High"]) is None
+    assert out_of_scope_reason(question="12-09 为什么没有数据？", alert=False, alerts=[]) is None
+
+
+@pytest.mark.parametrize(
+    ("trigger", "why"),
+    [
+        (Trigger(day=None, alert=True, now=NOW), "正在触发的告警只有 LatencyP99High"),
+        (
+            Trigger(day=None, alert=False, now=NOW, question="00:10 前后 ETH 延迟为什么高？"),
+            "问题涉及采集延迟",
+        ),
+    ],
+)
+async def test_latency_triggers_skip_the_model(tmp_path: Path, trigger: Trigger, why: str) -> None:
+    server = make_server(tmp_path, sql=FakeSqlDB((["n"], [])))
+    model = ScriptedModel([])
+    doc, _ = await run_oncall(server, model, trigger, price=PRICE)
+    r = doc["report"]
+    assert (r["status"], r["category"]) == ("out_of_scope", "none")
+    assert why in r["summary"]
+    assert model.calls == []
+    assert doc["run"]["stop_reason"] == "out_of_scope"
+    assert doc["run"]["usage"]["cost_yuan"] == 0
+    # 规则先取的证据照样留在报告里，给人工排查用
+    assert len(r["evidence"]) == len(pregather_calls(trigger))
+    md = render_markdown(doc)
+    assert "不在值班 Agent 的范围内" in md
+
+
+def test_firing_alerts_tolerates_injection_note() -> None:
+    alerts = [{"alert": "LatencyP99High", "state": "firing"}, {"alert": "X", "state": "pending"}]
+    text = json.dumps({"alerts": alerts})
+    evs = [
+        Evidence("E1", "active_alerts", {}, "rule", True, "ok", text + "\n[注意] 输出里有像指令的文字", 1.0),
+        Evidence("E2", "active_alerts", {}, "rule", True, "ok", "不是 JSON", 1.0),
+        Evidence("E3", "active_alerts", {}, "rule", True, "ok", "[1, 2]", 1.0),
+    ]
+    assert firing_alerts(evs) == ["LatencyP99High"]
+
+
+def test_latency_category_removed() -> None:
+    v = parse_submit(json.dumps({**GOOD_REPORT, "category": "latency"}))
+    assert v.problems

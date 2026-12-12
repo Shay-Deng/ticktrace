@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ticktrace.oncall.report import CATEGORY_TEXT, Evidence, scan_injection
+from ticktrace.oncall.scope import OUT_OF_SCOPE_ALERTS
 
 # 放进提示词的运维表（A 股、订单簿明细等与值班排查关系不大的表不列，模型需要时可调 sql_schema）
 OPS_TABLES = (
@@ -184,11 +185,15 @@ def rule_findings(
         elif ev.tool == "active_alerts" and isinstance(p, dict):
             for a in p.get("alerts") or []:
                 if a.get("state") == "firing":
+                    # 延迟告警不在值班 Agent 的范围内（design §15.9）：只记录，不算需要下结论的异常
+                    skip = a.get("alert") in OUT_OF_SCOPE_ALERTS
+                    note = "这条告警不在值班范围内，只在 observations 记一句，不分析原因。" if skip else ""
                     out.append(
                         Finding(
                             f"告警 {a.get('alert')} 正在触发（{a.get('severity')}），"
                             f"标签 {json.dumps(a.get('labels') or {}, ensure_ascii=False)}，"
-                            f"当前值 {a.get('value')}（{ev.id}）。"
+                            f"当前值 {a.get('value')}（{ev.id}）。{note}",
+                            material=not skip,
                         )
                     )
         elif ev.tool == "quality_results" and isinstance(p, dict):

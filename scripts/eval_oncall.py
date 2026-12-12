@@ -16,6 +16,7 @@
     uv run python scripts/eval_oncall.py --no-model         # 只做 1、2 两项
     uv run python scripts/eval_oncall.py --set holdout      # 第一组留出题 holdout.yaml
     uv run python scripts/eval_oncall.py --set holdout2     # 第二组留出题 holdout2.yaml，调优结束后只跑一次
+    uv run python scripts/eval_oncall.py --set holdout --tag scoped   # 结果写到带后缀的文件，不覆盖之前的
 """
 
 from __future__ import annotations
@@ -56,6 +57,7 @@ from ticktrace.oncall.model import ChatModel, DashScopeModel, ModelError, Script
 from ticktrace.oncall.pricing import DEFAULT_MODEL, price_of
 from ticktrace.oncall.prompt import Trigger
 from ticktrace.oncall.runner import pregather_calls, run_oncall, write_outputs
+from ticktrace.oncall.scope import out_of_scope_reason
 from ticktrace.results import git_state, write_result
 from ticktrace.store.clickhouse import connect, migrate
 
@@ -379,12 +381,19 @@ async def run_case(
 ) -> dict[str, Any]:
     trigger = trigger_of(case, snap)
     price = price_of(model_name or DEFAULT_MODEL)
+    # 延迟类的题不在值班范围内（design §15.9）：标准答案不改，按"应判为范围外"判分，不计入诊断准确率
+    scope = out_of_scope_reason(
+        question=case["trigger"].get("question"),
+        alert=bool(case["trigger"].get("alert")),
+        alerts=[str(a["name"]) for a in case.get("alerts") or []],
+    )
+    expect = {"status": "out_of_scope"} if scope else case["expect"]
     ev = await evidence_check(build(case, snap, tmp), case, trigger)
     n_pre = len(pregather_calls(trigger))
     doc, trace = await run_oncall(
         build(case, snap, tmp), ScriptedModel(gold_script(case, n_pre), "reference"), trigger, price=price
     )
-    gold = grade(case["expect"], doc, trace)
+    gold = grade(expect, doc, trace)
     out: dict[str, Any] = {
         "id": case["id"],
         "title": case["title"],
@@ -393,6 +402,7 @@ async def run_case(
         "now": snap["now"],
         "trigger": case["trigger"],
         "expect": case["expect"],
+        "out_of_scope": scope is not None,
         "evidence_available": ev,
         "reference_grade": gold,
         "model_runs": [],
@@ -404,7 +414,7 @@ async def run_case(
         doc, trace = await run_oncall(build(case, snap, tmp), model, trigger, price=price, limits=Limits())
         doc["run"]["name"] = f"case{case['id']}-run{k + 1}"
         write_outputs(doc, trace, RUNS_DIR)
-        g = grade(case["expect"], doc, trace)
+        g = grade(expect, doc, trace)
         r = doc["report"]
         out["model_runs"].append(
             {
@@ -479,8 +489,15 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
             "evidence_available": evidence_ok >= min(TARGETS["evidence_available_min"], n)
         }
     else:
-        m = summarize_runs(results, args.runs)
+        in_scope = [r for r in results if not r["out_of_scope"]]
+        oos = [g for r in results if r["out_of_scope"] for g in r["model_runs"]]
+        m = summarize_runs(in_scope, args.runs)
         summary["model"] = m
+        # 范围外的题：代码直接判为范围外、不调用模型；只记判对的次数
+        summary["out_of_scope"] = {
+            "cases": [r["id"] for r in results if r["out_of_scope"]],
+            "correct_runs": f"{sum(1 for g in oos if g['grade']['strict'])}/{len(oos)}",
+        }
         meets = {
             "evidence_available": evidence_ok >= min(TARGETS["evidence_available_min"], n),
             "accuracy_mean": (m["accuracy_mean"] or 0) >= TARGETS["accuracy_mean_min"],
@@ -580,13 +597,25 @@ def main() -> int:
         metavar="REV",
         help="不调用模型：按现在的标准答案重判提交 REV 里的结果和轨迹，写 results/m9/oncall_regrade.json",
     )
+    ap.add_argument(
+        "--tag",
+        help="结果文件名和轨迹目录加后缀，例如 --set holdout --tag scoped "
+        "写 oncall_eval_holdout_scoped.json，不覆盖之前那次的结果",
+    )
     args = ap.parse_args()
     global CASES, OUT, RUNS_DIR
+    cases, out, runs_dir = CASES, OUT, RUNS_DIR
     if args.set in HOLDOUT_SETS:
         if args.regrade:
             ap.error("--regrade 只用于调优题")
         hs = HOLDOUT_SETS[args.set]
-        CASES, OUT, RUNS_DIR = hs["cases"], hs["out"], hs["runs_dir"]
+        cases, out, runs_dir = hs["cases"], hs["out"], hs["runs_dir"]
+    if args.tag:
+        if not re.fullmatch(r"[a-z0-9_]+", args.tag):
+            ap.error("--tag 只能用小写字母、数字和下划线")
+        out = out.with_name(f"{out.stem}_{args.tag}{out.suffix}")
+        runs_dir = runs_dir.with_name(f"{runs_dir.name}_{args.tag}")
+    CASES, OUT, RUNS_DIR = cases, out, runs_dir
     if args.regrade:
         doc = regrade(args.regrade)
         write_result(REGRADE_OUT, __file__, doc)

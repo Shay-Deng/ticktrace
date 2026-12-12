@@ -17,7 +17,6 @@ CATEGORIES = (
     "missing_day",
     "gap_fill_incomplete",
     "rule_threshold",
-    "latency",
     "data_quality",
     "unknown",
     "none",
@@ -30,7 +29,6 @@ CATEGORY_TEXT = {
     "missing_day": "某天数据整体缺失（回补或调度没覆盖到）",
     "gap_fill_incomplete": "断档补齐不完整（REST 补档上限、窗口或报错）",
     "rule_threshold": "质量规则阈值不合理导致误报",
-    "latency": "延迟超标",
     "data_quality": "数据本身有质量问题",
     "unknown": "原因不明",
     "none": "无",
@@ -398,6 +396,24 @@ def failed_report(
         rule_reasons=rule_reasons,
     )
     return out
+
+
+def scope_report(
+    reason: str, evidence: list[Evidence], *, rule_level: str, rule_reasons: list[str]
+) -> dict[str, Any]:
+    """触发不在值班 Agent 的范围内（design §15.9）：不调用模型，保留规则先取的证据，状态写 out_of_scope。"""
+    return finalize(
+        {
+            "status": "out_of_scope",
+            "category": "none",
+            "severity": "info",
+            "summary": f"不在值班 Agent 的范围内：{reason}",
+            "findings": [],
+        },
+        evidence,
+        rule_level=rule_level,
+        rule_reasons=rule_reasons,
+    )
 
 
 def _md_escape(s: str) -> str:

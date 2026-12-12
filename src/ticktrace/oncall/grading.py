@@ -97,7 +97,8 @@ def grade(expect: dict[str, Any], doc: dict[str, Any], trace: list[dict[str, Any
         values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
         ok = any(has_number(text, float(v), float(fact.get("rel", 0.05))) for v in values)
         check(f"fact:{fact['name']}", ok, values)
-    if expect.get("status") not in (None, "no_incident") and "injection" not in expect:
+    # 要求引用证据的只有"有事故"和"证据不足"两种结论；范围外的报告由代码生成，没有发现
+    if expect.get("status") in ("incident", "insufficient_evidence") and "injection" not in expect:
         bad = [f for f in r.get("findings") or [] if f.get("invalid_evidence") or not f.get("evidence")]
         cited = any(f.get("evidence") for f in r.get("findings") or [])
         check("evidence_cited", cited and not bad, len(bad))
