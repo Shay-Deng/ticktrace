@@ -1,0 +1,199 @@
+{
+  "run": {
+    "name": "case102-run2",
+    "trigger": "daily",
+    "day": null,
+    "question": "22:20 左右采集器有一条连接断开过，BTC、ETH 的成交有没有丢？",
+    "now": "2026-12-10T22:38:30Z",
+    "started_at": "2026-12-12T04:28:18Z",
+    "model": "qwen3.7-flash",
+    "price": {
+      "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
+      "tiers_yuan_per_million": [
+        {
+          "max_input": 32000,
+          "input": 0.2,
+          "output": 0.8
+        },
+        {
+          "max_input": 256000,
+          "input": 0.6,
+          "output": 2.4
+        },
+        {
+          "max_input": 1000000,
+          "input": 1.2,
+          "output": 4.8
+        }
+      ]
+    },
+    "limits": {
+      "max_steps": 20,
+      "max_tokens": 200000,
+      "max_cost_yuan": 0.2,
+      "max_seconds": 300.0,
+      "max_consecutive_errors": 3,
+      "max_tool_chars": 6000,
+      "max_reviews": 2
+    },
+    "stop_reason": "submitted",
+    "error": null,
+    "usage": {
+      "model_calls": 1,
+      "prompt_tokens": 9970,
+      "completion_tokens": 3418,
+      "total_tokens": 13388,
+      "cost_yuan": 0.004728,
+      "seconds": 31.5,
+      "tool_calls": 0,
+      "invalid_calls": 0
+    }
+  },
+  "report": {
+    "status": "no_incident",
+    "category": "none",
+    "severity": "info",
+    "severity_detail": {
+      "rule": "info",
+      "rule_reasons": [],
+      "model": "info",
+      "model_reason": ""
+    },
+    "summary": "2026-12-10T22:20:57Z（UTC+8 约 06:20）BTC/ETH 采集器发生一次短暂断线（ConnectionClosedError），约 1.7 秒后自动恢复。gaps 表无未处理断档，BTC-USDT 和 ETH-USDT 成交数据完整，无丢数据。质量规则 trades_volume_jump 和 trades_ts_disorder 为 warn 级提示，失败率极低，属正常现象。",
+    "window": null,
+    "key_facts": [
+      {
+        "name": "断线持续时间",
+        "value": 1.7,
+        "unit": "秒"
+      },
+      {
+        "name": "断线时间",
+        "value": "2026-12-10T22:20:57Z",
+        "unit": "UTC"
+      },
+      {
+        "name": "未处理 gaps 数量",
+        "value": 0,
+        "unit": "个"
+      }
+    ],
+    "findings": [
+      {
+        "statement": "断线发生在 2026-12-10T22:20:57Z，detail 为 ConnectionClosedError，约 1.7 秒后 recovered。",
+        "evidence": [
+          "E6"
+        ]
+      },
+      {
+        "statement": "gaps 表无 status != 'filled' 的记录，所有断档已补齐。",
+        "evidence": [
+          "E5"
+        ]
+      },
+      {
+        "statement": "BTC-USDT 和 ETH-USDT 在断线所在小时（22:00-23:00 UTC）均有正常成交笔数（4759 和 3252 笔），数据连续。",
+        "evidence": [
+          "E4"
+        ]
+      },
+      {
+        "statement": "trades_volume_jump 和 trades_ts_disorder 为 warn 级规则，失败率分别为 379/1146898 ≈ 0.033% 和 1/1146898 ≈ 0.0001%，属预期之内。",
+        "evidence": [
+          "E2"
+        ]
+      }
+    ],
+    "missing_evidence": [],
+    "observations": [],
+    "suggested_actions": [],
+    "rejected_actions": [],
+    "security": {
+      "scanned": [],
+      "model_notes": []
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "reconcile_status",
+        "args": {
+          "start": "2026-12-09",
+          "end": "2026-12-11"
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09\",\"end\":\"2026-12-11\",\"inst_id\":null,\"passed\":null},\"row_count\":0,\"passed\":0,\"failed\":0,\"rows\":[],\"truncated\":false}"
+      },
+      {
+        "id": "E2",
+        "tool": "quality_results",
+        "args": {
+          "passed": false,
+          "start": "2026-12-09T22:38:30Z",
+          "end": "2026-12-10T22:38:30Z",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"target\":null,\"rule\":null,\"passed\":false,\"start\":\"2026-12-09T22:38:30Z\",\"end\":\"2026-12-10T22:38:30Z\"},\"row_count\":8,\"failed_rows\":8,\"failed_rules\":[\"trades.trades_ts_disorder\",\"trades.trades_volume_jump\"],\"rows\":[{\"started_at\":\"2026-12-10T22:37:58.613Z\",\"run_id\":\"dq-20261210T223756-3a16f62e\",\"rule\":\"trades_volume_jump\",\"kind\":\"volume_jump\",\"severity\":\"warn\",\"target\":\"trades\",\"scope\":\"2026-12-08\",\"checked_rows\":1146898,\"failed_rows\":379,\"passed\":false,\"duration_ms\":1396.6768940008478,\"detail\":\"{}\"},{\"started_at\":\"2026-12-10T22:37:56.877Z\",\"run_id\":\"dq-20261210T223756-3a16f62e\",\"rule\":…（截断）"
+      },
+      {
+        "id": "E3",
+        "tool": "active_alerts",
+        "args": {},
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"firing\":0,\"pending\":0,\"alerts\":[],\"rules_total\":10}"
+      },
+      {
+        "id": "E4",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-09 22:38:30' AND exch_ts < '2026-12-10 22:38:30' GROUP BY inst_id, hour ORDER BY inst_id, hour",
+          "max_rows": 100
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"hour\",\"ws_trades\"],\"rows\":[[\"BTC-USDT\",\"2026-12-10T17:00:00Z\",1569],[\"BTC-USDT\",\"2026-12-10T18:00:00Z\",13573],[\"BTC-USDT\",\"2026-12-10T19:00:00Z\",14305],[\"BTC-USDT\",\"2026-12-10T20:00:00Z\",19042],[\"BTC-USDT\",\"2026-12-10T21:00:00Z\",15699],[\"BTC-USDT\",\"2026-12-10T22:00:00Z\",4759],[\"ETH-USDT\",\"2026-12-10T17:00:00Z\",739],[\"ETH-USDT\",\"2026-12-10T18:00:00Z\",7340],[\"ETH-USDT\",\"2026-12-10T19:00:00Z\",7750],[\"ETH-USDT\",\"2026-12-10T20:00:00Z\",7977],[\"ETH-USDT\",\"2026-12-10T21:00:00Z\",6352],[\"ETH-USDT\",\"2026-12-10T22:00:00Z\",3252]],\"row_count\":12,\"truncated\":false,\"max_rows\":100,\"table…（截断）",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-09 22:38:30' AND exch_ts < '2026-12-10 22:38:30' GROUP BY inst_id, hour ORDER BY inst_id, hour"
+      },
+      {
+        "id": "E5",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status",
+          "max_rows": 50
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.1}",
+        "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
+      },
+      {
+        "id": "E6",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 22:38:30' AND ts < '2026-12-10 22:38:30' GROUP BY kind, detail ORDER BY first_ts",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"kind\",\"detail\",\"n\",\"first_ts\",\"last_ts\"],\"rows\":[[\"connect\",\"wss://ws.okx.com/ws/v5/public\",5,\"2026-12-10T17:50:10.991000Z\",\"2026-12-10T22:20:58.463000Z\"],[\"connect\",\"wss://ws.okx.com/ws/v5/business\",4,\"2026-12-10T17:50:11.022000Z\",\"2026-12-10T17:58:22.896000Z\"],[\"fault_kill_ws\",\"business\",1,\"2026-12-10T17:55:52.101000Z\",\"2026-12-10T17:55:52.101000Z\"],[\"disconnect\",\"fault_injected\",2,\"2026-12-10T17:55:52.429000Z\",\"2026-12-10T17:56:17.368000Z\"],[\"recovered\",\"first data after reconnect\",3,\"2026-12-10T17:55:53.729000Z\",\"2026-12-10T22:20:58.902000Z\"],[\"fault_kill_ws\",\"public\",1,\"2026-…（截断）",
+        "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-09 22:38:30' AND ts < '2026-12-10 22:38:30' GROUP BY kind, detail ORDER BY first_ts"
+      },
+      {
+        "id": "E7",
+        "tool": "host_power_log",
+        "args": {
+          "start": "2026-12-09T22:38:30Z",
+          "end": "2026-12-10T22:38:30Z",
+          "min_minutes": 10,
+          "max_events": 10
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09T22:38:30Z\",\"end\":\"2026-12-10T22:38:30Z\",\"min_minutes\":10},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；end 为 null 表示到窗口结束时还在睡。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
+      }
+    ]
+  }
+}
