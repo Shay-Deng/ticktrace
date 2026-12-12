@@ -1,0 +1,245 @@
+{
+  "run": {
+    "name": "case203-run3",
+    "trigger": "alert",
+    "day": null,
+    "question": null,
+    "now": "2026-12-11T00:24:00Z",
+    "started_at": "2026-12-12T02:45:59Z",
+    "model": "qwen3.7-flash",
+    "price": {
+      "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
+      "tiers_yuan_per_million": [
+        {
+          "max_input": 32000,
+          "input": 0.2,
+          "output": 0.8
+        },
+        {
+          "max_input": 256000,
+          "input": 0.6,
+          "output": 2.4
+        },
+        {
+          "max_input": 1000000,
+          "input": 1.2,
+          "output": 4.8
+        }
+      ]
+    },
+    "limits": {
+      "max_steps": 20,
+      "max_tokens": 200000,
+      "max_cost_yuan": 0.2,
+      "max_seconds": 300.0,
+      "max_consecutive_errors": 3,
+      "max_tool_chars": 6000,
+      "max_reviews": 2
+    },
+    "stop_reason": "submitted",
+    "error": null,
+    "usage": {
+      "model_calls": 1,
+      "prompt_tokens": 14798,
+      "completion_tokens": 3368,
+      "total_tokens": 18166,
+      "cost_yuan": 0.005654,
+      "seconds": 31.32,
+      "tool_calls": 0,
+      "invalid_calls": 0
+    }
+  },
+  "report": {
+    "status": "incident",
+    "category": "host_sleep",
+    "severity": "warning",
+    "severity_detail": {
+      "rule": "warning",
+      "rule_reasons": [
+        "告警 LatencyP99High 正在触发（warning）"
+      ],
+      "model": "warning",
+      "model_reason": ""
+    },
+    "summary": "BTC-USDT 采集延迟 P99 超过 1,000 ms 告警由主机睡眠引起。2026-12-11T00:03:01Z 至 00:22:09Z 主机发生 Clamshell Sleep（合盖睡眠），共 4 段累计 19 分钟，期间采集进程暂停。唤醒后积压成交集中到达，导致 L8（00:03-00:04，P99 27,927 ms）和 L9（00:11-00:14，P99 80,210 ms）延迟尖峰。断线 D4（00:18:34）和 D5（00:22:43）的 pong_timeout 也是睡眠后连接失效重连所致。告警当前值 70,988 ms 来自 Prometheus 直方图，与 trades 复算口径略有差异但不影响归因。",
+    "window": {
+      "start": "2026-12-11T00:03:01Z",
+      "end": "2026-12-11T00:22:09Z"
+    },
+    "root_event": "S1",
+    "key_facts": [
+      {
+        "name": "睡眠时长",
+        "value": 19,
+        "unit": "分钟",
+        "evidence": [
+          "E7"
+        ]
+      },
+      {
+        "name": "延迟峰值",
+        "value": 80210,
+        "unit": "ms",
+        "evidence": [
+          "E9"
+        ]
+      },
+      {
+        "name": "告警当前值",
+        "value": 70988,
+        "unit": "ms",
+        "evidence": [
+          "E3"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "statement": "主机睡眠导致采集进程暂停，唤醒后积压成交集中到达引发延迟尖峰",
+        "evidence": [
+          "E7",
+          "E9"
+        ]
+      },
+      {
+        "statement": "断线 D4、D5 的 pong_timeout 是睡眠后连接失效重连的结果",
+        "evidence": [
+          "E8",
+          "E7"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump 和 trades_ts_disorder 有少量失败，但均为 warn 级且失败率低于 0.05%，属正常提示",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "statement": "无未补齐的断档（gaps 为空）",
+        "evidence": [
+          "E5"
+        ]
+      }
+    ],
+    "missing_evidence": [],
+    "observations": [],
+    "suggested_actions": [
+      {
+        "reason": "保持笔记本接电源并关闭合盖睡眠（Clamshell Sleep），避免采集进程被挂起",
+        "risk": "低"
+      }
+    ],
+    "rejected_actions": [],
+    "security": {
+      "scanned": [],
+      "model_notes": []
+    },
+    "evidence": [
+      {
+        "id": "E1",
+        "tool": "reconcile_status",
+        "args": {
+          "start": "2026-12-09",
+          "end": "2026-12-11"
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-09\",\"end\":\"2026-12-11\",\"inst_id\":null,\"passed\":null},\"row_count\":0,\"passed\":0,\"failed\":0,\"rows\":[],\"truncated\":false}"
+      },
+      {
+        "id": "E2",
+        "tool": "quality_results",
+        "args": {
+          "passed": false,
+          "start": "2026-12-10T00:24:00Z",
+          "end": "2026-12-11T00:24:00Z",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"target\":null,\"rule\":null,\"passed\":false,\"start\":\"2026-12-10T00:24:00Z\",\"end\":\"2026-12-11T00:24:00Z\"},\"row_count\":8,\"failed_rows\":8,\"failed_rules\":[\"trades.trades_ts_disorder\",\"trades.trades_volume_jump\"],\"rows\":[{\"started_at\":\"2026-12-10T22:37:58.613Z\",\"run_id\":\"dq-20261210T223756-3a16f62e\",\"rule\":\"trades_volume_jump\",\"kind\":\"volume_jump\",\"severity\":\"warn\",\"target\":\"trades\",\"scope\":\"2026-12-08\",\"checked_rows\":1146898,\"failed_rows\":379,\"passed\":false,\"duration_ms\":1396.6768940008478,\"detail\":\"{}\"},{\"started_at\":\"2026-12-10T22:37:56.877Z\",\"run_id\":\"dq-20261210T223756-3a16f62e\",\"rule\":…（截断）"
+      },
+      {
+        "id": "E3",
+        "tool": "active_alerts",
+        "args": {},
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"firing\":1,\"pending\":0,\"alerts\":[{\"alert\":\"LatencyP99High\",\"state\":\"firing\",\"severity\":\"warning\",\"labels\":{\"inst\":\"BTC-USDT\"},\"value\":70988.0,\"threshold\":{\"op\":\">\",\"value\":1000},\"for_s\":900,\"active_at\":\"2026-12-11T00:20:00Z\",\"summary\":\"BTC-USDT 采集延迟 P99 超过 1,000 ms（§10 目标），当前 70988 ms\"}],\"rules_total\":10}"
+      },
+      {
+        "id": "E4",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:24:00' AND exch_ts < '2026-12-11 00:24:00' GROUP BY inst_id, hour ORDER BY inst_id, hour",
+          "max_rows": 100
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"hour\",\"ws_trades\"],\"rows\":[[\"BTC-USDT\",\"2026-12-10T17:00:00Z\",1569],[\"BTC-USDT\",\"2026-12-10T18:00:00Z\",13573],[\"BTC-USDT\",\"2026-12-10T19:00:00Z\",14305],[\"BTC-USDT\",\"2026-12-10T20:00:00Z\",19042],[\"BTC-USDT\",\"2026-12-10T21:00:00Z\",15699],[\"BTC-USDT\",\"2026-12-10T22:00:00Z\",13453],[\"BTC-USDT\",\"2026-12-10T23:00:00Z\",23678],[\"BTC-USDT\",\"2026-12-11T00:00:00Z\",6884],[\"ETH-USDT\",\"2026-12-10T17:00:00Z\",739],[\"ETH-USDT\",\"2026-12-10T18:00:00Z\",7340],[\"ETH-USDT\",\"2026-12-10T19:00:00Z\",7750],[\"ETH-USDT\",\"2026-12-10T20:00:00Z\",7977],[\"ETH-USDT\",\"2026-12-10T21:00:00Z\",6352],[\"ETH-USDT\",…（截断）",
+        "sql": "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:24:00' AND exch_ts < '2026-12-11 00:24:00' GROUP BY inst_id, hour ORDER BY inst_id, hour"
+      },
+      {
+        "id": "E5",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status",
+          "max_rows": 50
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":3.7}",
+        "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
+      },
+      {
+        "id": "E6",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:24:00' AND ts < '2026-12-11 00:24:00' GROUP BY kind, detail ORDER BY first_ts",
+          "max_rows": 30
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"kind\",\"detail\",\"n\",\"first_ts\",\"last_ts\"],\"rows\":[[\"connect\",\"wss://ws.okx.com/ws/v5/public\",8,\"2026-12-10T17:50:10.991000Z\",\"2026-12-11T00:22:44.707000Z\"],[\"connect\",\"wss://ws.okx.com/ws/v5/business\",7,\"2026-12-10T17:50:11.022000Z\",\"2026-12-11T00:22:44.614000Z\"],[\"fault_kill_ws\",\"business\",1,\"2026-12-10T17:55:52.101000Z\",\"2026-12-10T17:55:52.101000Z\"],[\"disconnect\",\"fault_injected\",2,\"2026-12-10T17:55:52.429000Z\",\"2026-12-10T17:56:17.368000Z\"],[\"recovered\",\"first data after reconnect\",9,\"2026-12-10T17:55:53.729000Z\",\"2026-12-11T00:22:45.132000Z\"],[\"fault_kill_ws\",\"public\",1,\"2026-…（截断）",
+        "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:24:00' AND ts < '2026-12-11 00:24:00' GROUP BY kind, detail ORDER BY first_ts"
+      },
+      {
+        "id": "E7",
+        "tool": "host_power_log",
+        "args": {
+          "start": "2026-12-10T00:24:00Z",
+          "end": "2026-12-11T00:24:00Z",
+          "min_minutes": 0,
+          "max_events": 10
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"query\":{\"start\":\"2026-12-10T00:24:00Z\",\"end\":\"2026-12-11T00:24:00Z\",\"min_minutes\":0},\"counts\":{\"sleep\":5,\"wake\":4,\"darkwake\":1},\"asleep_periods\":[{\"start\":\"2026-12-11T00:03:01Z\",\"end\":\"2026-12-11T00:03:18Z\",\"hours\":0.0,\"sleep_reason\":\"Clamshell Sleep\",\"wake_reason\":\"lid,user_activity\",\"maintenance_darkwakes\":0,\"brief_full_wakes_merged\":0},{\"start\":\"2026-12-11T00:11:51Z\",\"end\":\"2026-12-11T00:13:15Z\",\"hours\":0.02,\"sleep_reason\":\"Clamshell Sleep\",\"wake_reason\":\"lid,user_activity\",\"maintenance_darkwakes\":0,\"brief_full_wakes_merged\":0},{\"start\":\"2026-12-11T00:15:54Z\",\"end\":\"2026-12-11T00:18:09Z\",…（截断）"
+      },
+      {
+        "id": "E8",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:24:00' AND ts < '2026-12-11 00:24:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute",
+          "max_rows": 200
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"minute\",\"disconnects\",\"recovered\",\"reasons\",\"first_ts\",\"last_ts\"],\"rows\":[[\"2026-12-10T17:55:00Z\",1,1,[\"fault_injected\"],\"2026-12-10T17:55:52.429000Z\",\"2026-12-10T17:55:53.729000Z\"],[\"2026-12-10T17:56:00Z\",1,1,[\"fault_injected\"],\"2026-12-10T17:56:17.368000Z\",\"2026-12-10T17:56:18.694000Z\"],[\"2026-12-10T22:20:00Z\",1,1,[\"ConnectionClosedError\"],\"2026-12-10T22:20:57.147000Z\",\"2026-12-10T22:20:58.902000Z\"],[\"2026-12-10T23:00:00Z\",2,2,[\"pong_timeout\"],\"2026-12-10T23:00:12.580000Z\",\"2026-12-10T23:00:15.721000Z\"],[\"2026-12-11T00:18:00Z\",2,2,[\"pong_timeout\"],\"2026-12-11T00:18:34.997000Z\",\"…（截断）",
+        "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 00:24:00' AND ts < '2026-12-11 00:24:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute"
+      },
+      {
+        "id": "E9",
+        "tool": "run_sql",
+        "args": {
+          "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:24:00' AND exch_ts < '2026-12-11 00:24:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id",
+          "max_rows": 200
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"minute\",\"trades\",\"p99_ms\",\"trades_vs_median\"],\"rows\":[[\"ETH-USDT\",\"2026-12-10T17:50:00Z\",76,1519,0.9],[\"BTC-USDT\",\"2026-12-10T18:06:00Z\",394,1039,1.9],[\"ETH-USDT\",\"2026-12-10T18:06:00Z\",378,1037,4.6],[\"BTC-USDT\",\"2026-12-10T18:59:00Z\",398,1679,1.9],[\"ETH-USDT\",\"2026-12-10T18:59:00Z\",520,1671,6.3],[\"BTC-USDT\",\"2026-12-10T19:53:00Z\",632,1460,3.0],[\"ETH-USDT\",\"2026-12-10T19:53:00Z\",844,1458,10.3],[\"ETH-USDT\",\"2026-12-10T20:18:00Z\",471,1050,5.7],[\"BTC-USDT\",\"2026-12-10T22:42:00Z\",2217,1817,10.6],[\"ETH-USDT\",\"2026-12-10T22:42:00Z\",200,1857,2.4],[\"BTC-USDT\",\"2026-12-10T22:44:0…（截断）",
+        "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 00:24:00' AND exch_ts < '2026-12-11 00:24:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id"
+      }
+    ]
+  }
+}

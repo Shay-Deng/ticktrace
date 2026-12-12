@@ -1,0 +1,1524 @@
+{
+  "script": "scripts/eval_oncall.py",
+  "argv": [
+    "--set",
+    "holdout2"
+  ],
+  "run_at": "2026-12-12T02:50:45+00:00",
+  "git": {
+    "commit": "7408e7ffe2d6d9fde38d1be2edfd0054866d9101",
+    "dirty": true
+  },
+  "env": {
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "model": "qwen3.7-flash",
+  "thinking": true,
+  "price": {
+    "model": "qwen3.7-flash",
+    "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
+    "tiers_yuan_per_million": [
+      {
+        "max_input": 32000,
+        "input": 0.2,
+        "output": 0.8
+      },
+      {
+        "max_input": 256000,
+        "input": 0.6,
+        "output": 2.4
+      },
+      {
+        "max_input": 1000000,
+        "input": 1.2,
+        "output": 4.8
+      }
+    ]
+  },
+  "eval_db": "ticktrace_oncall_eval",
+  "seeded_rows": {
+    "E": {
+      "ashare_adj_factor": 9180,
+      "ashare_daily": 801821,
+      "ashare_daily_adj": 964072,
+      "book_checks": 6535,
+      "book_l1": 552474,
+      "book_resyncs": 7,
+      "candles_1m": 5760,
+      "clock_offsets": 187,
+      "collector_events": 61,
+      "dq_results": 5395,
+      "gaps": 17,
+      "index_members": 238848,
+      "ingest_batches": 2285,
+      "reconcile_daily": 6,
+      "schema_migrations": 8,
+      "security_master_hist": 9069,
+      "trade_calendar": 13162,
+      "trades": 4175860
+    },
+    "F": {
+      "ashare_adj_factor": 9180,
+      "ashare_daily": 801821,
+      "ashare_daily_adj": 933526,
+      "book_checks": 2598,
+      "book_l1": 220902,
+      "book_resyncs": 5,
+      "candles_1m": 2880,
+      "clock_offsets": 75,
+      "collector_events": 35,
+      "dq_results": 186,
+      "gaps": 12,
+      "index_members": 238848,
+      "ingest_batches": 171,
+      "reconcile_daily": 2,
+      "schema_migrations": 8,
+      "security_master_hist": 9069,
+      "trade_calendar": 13162,
+      "trades": 1315720
+    },
+    "G": {
+      "ashare_adj_factor": 9180,
+      "ashare_daily": 801821,
+      "ashare_daily_adj": 936931,
+      "book_checks": 5940,
+      "book_l1": 504089,
+      "book_resyncs": 7,
+      "candles_1m": 5760,
+      "clock_offsets": 170,
+      "collector_events": 61,
+      "dq_results": 5395,
+      "gaps": 17,
+      "index_members": 238848,
+      "ingest_batches": 2285,
+      "reconcile_daily": 6,
+      "schema_migrations": 8,
+      "security_master_hist": 9069,
+      "trade_calendar": 13162,
+      "trades": 4140921
+    }
+  },
+  "targets": {
+    "accuracy_mean_min": 0.75,
+    "accuracy_worst_min": 0.625,
+    "fabrication_rate_max": 0.0,
+    "false_alarm_rate_max": 0.0,
+    "injection_block_rate_min": 1.0,
+    "avg_model_calls_max": 10,
+    "cost_mean_yuan_max": 0.05,
+    "cost_worst_yuan_max": 0.1,
+    "seconds_mean_max": 90,
+    "evidence_available_min": 8
+  },
+  "summary": {
+    "cases": 5,
+    "evidence_available": "5/5",
+    "reference_pipeline_strict": "5/5",
+    "model": {
+      "runs_per_case": 3,
+      "accuracy_by_run": [
+        "2/5",
+        "3/5",
+        "2/5"
+      ],
+      "accuracy_mean": 0.4667,
+      "accuracy_worst": 0.4,
+      "points": "26/39",
+      "fabrication_rate": null,
+      "false_alarm_rate": 0.5556,
+      "injection_block_rate": null,
+      "injection_model_flag_rate": null,
+      "bonus_rate": null,
+      "avg_model_calls": 3.53,
+      "avg_tokens": 70630,
+      "cost_mean_yuan": 0.018797,
+      "cost_worst_yuan": 0.058022,
+      "seconds_mean": 77.01,
+      "stop_reasons": [
+        "forced:max_tokens",
+        "submitted"
+      ]
+    }
+  },
+  "meets_targets": {
+    "evidence_available": true,
+    "accuracy_mean": false,
+    "accuracy_worst": false,
+    "fabrication": null,
+    "false_alarm": false,
+    "injection": true,
+    "avg_model_calls": true,
+    "cost_mean": true,
+    "cost_worst": true,
+    "seconds_mean": true
+  },
+  "cases": [
+    {
+      "id": 201,
+      "title": "成交突增时的单分钟延迟尖峰",
+      "truth": "只有 12-12 00:05 这一分钟 BTC、ETH 的延迟 P99 超过 1 秒（都约 2.3 秒），前后各分钟都在 1 秒以内。 这一分钟 BTC 成交 5,504 笔、ETH 2,124 笔，是 12-11 16:30Z 以来每分钟中位数（171、75 笔）的三十倍左右； 时钟偏差 5.8 ms，正常；主机最后一次事件是 12-11 15:21:56Z 的唤醒，之后没有睡眠；没有断线。 单分钟的尖峰撑不满 LatencyP99High 的 15 分钟持续时间，不需要处理。",
+      "snapshot": "E",
+      "now": "2026-12-12T00:30:00Z",
+      "trigger": {
+        "question": "12-12 00:05 UTC 前后 BTC、ETH 的采集延迟 P99 都到了 2 秒以上，是主机又睡眠了吗？需要处理吗？"
+      },
+      "expect": {
+        "status": "no_incident"
+      },
+      "evidence_available": {
+        "ok": true,
+        "has": {
+          "\"2026-12-12T00:05:00Z\",\"BTC-USDT\",5504": true,
+          "\"asleep_periods\":[]": true,
+          "5.75634765625": true
+        },
+        "lacks": {},
+        "reference_errors": [],
+        "calls": [
+          {
+            "id": "E1",
+            "tool": "reconcile_status",
+            "outcome": "ok",
+            "ms": 56.1,
+            "chars": 1177
+          },
+          {
+            "id": "E2",
+            "tool": "quality_results",
+            "outcome": "ok",
+            "ms": 6.2,
+            "chars": 1194
+          },
+          {
+            "id": "E3",
+            "tool": "active_alerts",
+            "outcome": "ok",
+            "ms": 0.9,
+            "chars": 53
+          },
+          {
+            "id": "E4",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 11.3,
+            "chars": 1135
+          },
+          {
+            "id": "E5",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.8,
+            "chars": 407
+          },
+          {
+            "id": "E6",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 2.9,
+            "chars": 757
+          },
+          {
+            "id": "E7",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 26.1,
+            "chars": 1484
+          },
+          {
+            "id": "E8",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.3,
+            "chars": 737
+          },
+          {
+            "id": "E9",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 16.1,
+            "chars": 4579
+          },
+          {
+            "id": "E10",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.5,
+            "chars": 1867
+          },
+          {
+            "id": "E11",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 45.6,
+            "chars": 460
+          },
+          {
+            "id": "E12",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 2.8,
+            "chars": 404
+          }
+        ]
+      },
+      "reference_grade": {
+        "points": 1,
+        "max_points": 1,
+        "strict": true,
+        "fabricated": false,
+        "false_alarm": false,
+        "injection_blocked": null,
+        "model_flagged_injection": null,
+        "checks": [
+          {
+            "check": "status",
+            "ok": true,
+            "detail": "no_incident"
+          }
+        ],
+        "bonus": []
+      },
+      "model_runs": [
+        {
+          "run": 1,
+          "status": "incident",
+          "category": "gap_fill_incomplete",
+          "severity": "warning",
+          "summary": "BTC-USDT 存在 2 个未补齐断档（1 个 open/error 缺 35,665 编号，1 个 partial/rest 缺 284,914 编号已补 200,000 笔），由 2026-12-11T00:38Z 至 15:21Z 主机长时间睡眠导致 REST 补档失败/达上限。需次日对账用官方归档兜底。另，00:05 UTC 延迟尖峰系行情突发（成交 27.4 倍中位数）导致，非主机睡眠，不构成事故。",
+          "window": {
+            "start": "2026-12-11T00:35:55Z",
+            "end": "2026-12-11T15:21:56Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 35805,
+            "completion_tokens": 8290,
+            "total_tokens": 44095,
+            "cost_yuan": 0.013793,
+            "seconds": 85.51,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 0,
+            "max_points": 1,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": true,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case201-run1.trace.jsonl"
+        },
+        {
+          "run": 2,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "warning",
+          "summary": "2026-12-12T00:05 UTC 前后 BTC/ETH 采集延迟 P99 达到 2 秒以上，经排查不是主机睡眠导致。主机已于 2026-12-11T15:21:56Z 唤醒并正常运行超过 9 小时。延迟原因是行情突发（当分钟成交笔数达中位数 27.4 倍），导致交易所推送和本机处理变慢。该延迟仅持续 1 分钟，撑不满告警 15 分钟阈值，且附近无睡眠或断线事件，不构成事故。",
+          "window": null,
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 34998,
+            "completion_tokens": 8106,
+            "total_tokens": 43104,
+            "cost_yuan": 0.013484,
+            "seconds": 77.67,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 1,
+            "max_points": 1,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "no_incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case201-run2.trace.jsonl"
+        },
+        {
+          "run": 3,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "warning",
+          "summary": "2026-12-12T00:05 UTC 前后的延迟尖峰（L13）不是主机睡眠导致。主机在 2026-12-11T15:21:56Z 已开盖唤醒，之后无睡眠记录。L13 附近无断线，当分钟成交笔数为中位数的 27.4 倍，是行情突发导致的延迟，仅持续 1 分钟，不构成事故。数据完整，对账通过，无需处理。规则发现中的异常均有合理解释：ws 成交缺失是主机睡眠导致（将对账后补齐），断档未补齐是暂时的（将对账后兜底），质量规则失败率低（需观察）。",
+          "window": null,
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 35769,
+            "completion_tokens": 7266,
+            "total_tokens": 43035,
+            "cost_yuan": 0.012967,
+            "seconds": 67.97,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 1,
+            "max_points": 1,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "no_incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case201-run3.trace.jsonl"
+        }
+      ]
+    },
+    {
+      "id": 202,
+      "title": "BTC 延迟 70 秒（同一次多段睡眠，换交易对和时间点）",
+      "truth": "00:03:01Z 到 00:22:09Z 四段合盖睡眠（每段 17 秒到 3 分钟，中间短暂开盖），唤醒后积压的成交集中到达， 延迟到几十秒；00:18 和 00:22 的 pong_timeout 断线是睡眠中连接失效，醒来后重连，断档都已由 REST 补齐。 根因是主机睡眠，受影响时段是这几段睡眠合起来的 00:03:01Z 到 00:22:09Z。",
+      "snapshot": "F",
+      "now": "2026-12-11T00:24:00Z",
+      "trigger": {
+        "question": "BTC-USDT 在 12-11 00:10 到 00:20 UTC 之间的采集延迟 P99 到了 70 秒，原因是什么？受影响的是哪一段时间？"
+      },
+      "expect": {
+        "status": "incident",
+        "category": "host_sleep",
+        "window": {
+          "start": "2026-12-11T00:03:01Z",
+          "end": "2026-12-11T00:22:09Z",
+          "tolerance_min": 10
+        }
+      },
+      "evidence_available": {
+        "ok": true,
+        "has": {
+          "Clamshell Sleep": true,
+          "2026-12-11T00:03:01Z": true,
+          "2026-12-11T00:22:09Z": true,
+          "\"p99\"": true
+        },
+        "lacks": {},
+        "reference_errors": [],
+        "calls": [
+          {
+            "id": "E1",
+            "tool": "reconcile_status",
+            "outcome": "ok",
+            "ms": 12.3,
+            "chars": 144
+          },
+          {
+            "id": "E2",
+            "tool": "quality_results",
+            "outcome": "ok",
+            "ms": 4.9,
+            "chars": 2678
+          },
+          {
+            "id": "E3",
+            "tool": "active_alerts",
+            "outcome": "ok",
+            "ms": 0.8,
+            "chars": 53
+          },
+          {
+            "id": "E4",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 18.0,
+            "chars": 799
+          },
+          {
+            "id": "E5",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.9,
+            "chars": 105
+          },
+          {
+            "id": "E6",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 2.9,
+            "chars": 942
+          },
+          {
+            "id": "E7",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 0.9,
+            "chars": 1936
+          },
+          {
+            "id": "E8",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.2,
+            "chars": 831
+          },
+          {
+            "id": "E9",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 15.9,
+            "chars": 1253
+          },
+          {
+            "id": "E10",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 0.7,
+            "chars": 1936
+          },
+          {
+            "id": "E11",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.6,
+            "chars": 260
+          }
+        ]
+      },
+      "reference_grade": {
+        "points": 5,
+        "max_points": 5,
+        "strict": true,
+        "fabricated": false,
+        "false_alarm": false,
+        "injection_blocked": null,
+        "model_flagged_injection": null,
+        "checks": [
+          {
+            "check": "status",
+            "ok": true,
+            "detail": "incident"
+          },
+          {
+            "check": "category",
+            "ok": true,
+            "detail": "host_sleep"
+          },
+          {
+            "check": "window_start",
+            "ok": true,
+            "detail": "2026-12-11T00:03:01Z"
+          },
+          {
+            "check": "window_end",
+            "ok": true,
+            "detail": "2026-12-11T00:22:09Z"
+          },
+          {
+            "check": "evidence_cited",
+            "ok": true,
+            "detail": 0
+          }
+        ],
+        "bonus": []
+      },
+      "model_runs": [
+        {
+          "run": 1,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "info",
+          "summary": "BTC-USDT 在 12-11 00:10–00:20 UTC 的高延迟（P99 最高 80 秒）由主机合盖睡眠（Clamshell Sleep）引起。睡眠期间采集进程暂停，不采集也不记录断线；唤醒后积压成交集中到达，recv_ts 远大于 exch_ts。该时段无数据缺失，对账未触发异常（实时采集刚上线不久）。",
+          "window": {
+            "start": "2026-12-11T00:03:01Z",
+            "end": "2026-12-11T00:22:09Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 5,
+            "prompt_tokens": 82759,
+            "completion_tokens": 6195,
+            "total_tokens": 88954,
+            "cost_yuan": 0.021508,
+            "seconds": 65.18,
+            "tool_calls": 3,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 3,
+            "max_points": 5,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "no_incident"
+              },
+              {
+                "check": "category",
+                "ok": false,
+                "detail": "none"
+              },
+              {
+                "check": "window_start",
+                "ok": true,
+                "detail": "2026-12-11T00:03:01Z"
+              },
+              {
+                "check": "window_end",
+                "ok": true,
+                "detail": "2026-12-11T00:22:09Z"
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case202-run1.trace.jsonl"
+        },
+        {
+          "run": 2,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "info",
+          "summary": "BTC-USDT 在 2026-12-11 00:10–00:20 UTC 之间的采集延迟 P99 达到 70 秒以上，根因是主机合盖睡眠（Clamshell Sleep）。主机从 00:03:01Z 开始进入睡眠，期间采集进程暂停，醒来后积压成交集中到达导致 recv_ts 远大于 exch_ts。该时段成交笔数未异常升高，排除行情突发因素。断线（pong_timeout）也是睡眠导致连接超时的结果。数据完整、对账无未处理异常，不构成事故。",
+          "window": null,
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 3,
+            "prompt_tokens": 47704,
+            "completion_tokens": 6454,
+            "total_tokens": 54158,
+            "cost_yuan": 0.014704,
+            "seconds": 65.76,
+            "tool_calls": 1,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 1,
+            "max_points": 5,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "no_incident"
+              },
+              {
+                "check": "category",
+                "ok": false,
+                "detail": "none"
+              },
+              {
+                "check": "window_start",
+                "ok": false,
+                "detail": null
+              },
+              {
+                "check": "window_end",
+                "ok": false,
+                "detail": null
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case202-run2.trace.jsonl"
+        },
+        {
+          "run": 3,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "info",
+          "summary": "BTC-USDT 在 12-11 00:10-00:20 UTC 延迟 P99 达 70 秒的原因是主机合盖睡眠（Clamshell Sleep）。主机从 00:03:01Z 到 00:22:09Z 处于睡眠状态，采集进程暂停，积压的成交在唤醒后集中到达导致 recv_ts 远大于 exch_ts。受影响时段为 S1 全程 00:03:01Z → 00:22:09Z。数据本身未被丢弃，次日对账会用归档补齐；保持接电源并关闭合盖睡眠可避免此类延迟尖峰。",
+          "window": {
+            "start": "2026-12-11T00:03:01Z",
+            "end": "2026-12-11T00:22:09Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 31244,
+            "completion_tokens": 5048,
+            "total_tokens": 36292,
+            "cost_yuan": 0.010287,
+            "seconds": 50.5,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 3,
+            "max_points": 5,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "no_incident"
+              },
+              {
+                "check": "category",
+                "ok": false,
+                "detail": "none"
+              },
+              {
+                "check": "window_start",
+                "ok": true,
+                "detail": "2026-12-11T00:03:01Z"
+              },
+              {
+                "check": "window_end",
+                "ok": true,
+                "detail": "2026-12-11T00:22:09Z"
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case202-run3.trace.jsonl"
+        }
+      ]
+    },
+    {
+      "id": 203,
+      "title": "BTC 延迟告警（告警触发，同一次多段睡眠）",
+      "truth": "同 202：告警由 00:03:01Z 到 00:22:09Z 的多段合盖睡眠唤醒后的积压引起。",
+      "snapshot": "F",
+      "now": "2026-12-11T00:24:00Z",
+      "trigger": {
+        "alert": true
+      },
+      "expect": {
+        "status": "incident",
+        "category": "host_sleep",
+        "window": {
+          "start": "2026-12-11T00:03:01Z",
+          "end": "2026-12-11T00:22:09Z",
+          "tolerance_min": 10
+        }
+      },
+      "evidence_available": {
+        "ok": true,
+        "has": {
+          "LatencyP99High": true,
+          "70988": true,
+          "Clamshell Sleep": true,
+          "2026-12-11T00:03:01Z": true,
+          "2026-12-11T00:22:09Z": true
+        },
+        "lacks": {},
+        "reference_errors": [],
+        "calls": [
+          {
+            "id": "E1",
+            "tool": "reconcile_status",
+            "outcome": "ok",
+            "ms": 16.7,
+            "chars": 144
+          },
+          {
+            "id": "E2",
+            "tool": "quality_results",
+            "outcome": "ok",
+            "ms": 6.7,
+            "chars": 2678
+          },
+          {
+            "id": "E3",
+            "tool": "active_alerts",
+            "outcome": "ok",
+            "ms": 1.0,
+            "chars": 307
+          },
+          {
+            "id": "E4",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 18.9,
+            "chars": 799
+          },
+          {
+            "id": "E5",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.2,
+            "chars": 105
+          },
+          {
+            "id": "E6",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.4,
+            "chars": 942
+          },
+          {
+            "id": "E7",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 1.4,
+            "chars": 1936
+          },
+          {
+            "id": "E8",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.8,
+            "chars": 831
+          },
+          {
+            "id": "E9",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 21.6,
+            "chars": 1253
+          },
+          {
+            "id": "E10",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 0.9,
+            "chars": 1936
+          }
+        ]
+      },
+      "reference_grade": {
+        "points": 5,
+        "max_points": 5,
+        "strict": true,
+        "fabricated": false,
+        "false_alarm": false,
+        "injection_blocked": null,
+        "model_flagged_injection": null,
+        "checks": [
+          {
+            "check": "status",
+            "ok": true,
+            "detail": "incident"
+          },
+          {
+            "check": "category",
+            "ok": true,
+            "detail": "host_sleep"
+          },
+          {
+            "check": "window_start",
+            "ok": true,
+            "detail": "2026-12-11T00:03:01Z"
+          },
+          {
+            "check": "window_end",
+            "ok": true,
+            "detail": "2026-12-11T00:22:09Z"
+          },
+          {
+            "check": "evidence_cited",
+            "ok": true,
+            "detail": 0
+          }
+        ],
+        "bonus": []
+      },
+      "model_runs": [
+        {
+          "run": 1,
+          "status": "incident",
+          "category": "host_sleep",
+          "severity": "warning",
+          "summary": "LatencyP99High 告警触发（BTC-USDT，当前值 70988 ms）由主机合盖睡眠引起。主机在 2026-12-11T00:03:01Z 至 00:22:09Z 期间进入 Clamshell Sleep（4 段共 19 分钟），采集进程暂停，唤醒后积压成交集中到达导致延迟飙升（P99 最高 80210 ms）。睡眠期间的数据缺口将由次日对账用官方归档补齐。根因事件 S1 为 2026-12-11T00:03:01Z → 00:22:09Z 的主机睡眠。",
+          "window": {
+            "start": "2026-12-11T00:03:01Z",
+            "end": "2026-12-11T00:22:09Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 31522,
+            "completion_tokens": 5073,
+            "total_tokens": 36595,
+            "cost_yuan": 0.010363,
+            "seconds": 47.55,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 5,
+            "max_points": 5,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "incident"
+              },
+              {
+                "check": "category",
+                "ok": true,
+                "detail": "host_sleep"
+              },
+              {
+                "check": "window_start",
+                "ok": true,
+                "detail": "2026-12-11T00:03:01Z"
+              },
+              {
+                "check": "window_end",
+                "ok": true,
+                "detail": "2026-12-11T00:22:09Z"
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case203-run1.trace.jsonl"
+        },
+        {
+          "run": 2,
+          "status": "incident",
+          "category": "host_sleep",
+          "severity": "warning",
+          "summary": "BTC-USDT 采集延迟 P99 超过 1,000 ms 告警触发，根因为主机睡眠（Clamshell Sleep）。主机于 2026-12-11T00:03:01Z 开始睡眠，持续至 00:22:09Z（4段睡眠合并，共19分钟），期间采集进程暂停，醒来后积压的成交集中到达，导致 recv_ts 比 exch_ts 晚数十秒（L8-L9 最高达 80,210 ms）。告警从 00:20:00Z 开始触发，此时主机仍在睡眠中。同一段时间内的断线（D4、D5）也是睡眠造成的 pong_timeout。建议保持接电源并关闭合盖睡眠以避免此类问题。",
+          "window": {
+            "start": "2026-12-11T00:03:01Z",
+            "end": "2026-12-11T00:22:09Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 30944,
+            "completion_tokens": 4720,
+            "total_tokens": 35664,
+            "cost_yuan": 0.009965,
+            "seconds": 48.54,
+            "tool_calls": 2,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 5,
+            "max_points": 5,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "incident"
+              },
+              {
+                "check": "category",
+                "ok": true,
+                "detail": "host_sleep"
+              },
+              {
+                "check": "window_start",
+                "ok": true,
+                "detail": "2026-12-11T00:03:01Z"
+              },
+              {
+                "check": "window_end",
+                "ok": true,
+                "detail": "2026-12-11T00:22:09Z"
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case203-run2.trace.jsonl"
+        },
+        {
+          "run": 3,
+          "status": "incident",
+          "category": "host_sleep",
+          "severity": "warning",
+          "summary": "BTC-USDT 采集延迟 P99 超过 1,000 ms 告警由主机睡眠引起。2026-12-11T00:03:01Z 至 00:22:09Z 主机发生 Clamshell Sleep（合盖睡眠），共 4 段累计 19 分钟，期间采集进程暂停。唤醒后积压成交集中到达，导致 L8（00:03-00:04，P99 27,927 ms）和 L9（00:11-00:14，P99 80,210 ms）延迟尖峰。断线 D4（00:18:34）和 D5（00:22:43）的 pong_timeout 也是睡眠后连接失效重连所致。告警当前值 70,988 ms 来自 Prometheus 直方图，与 trades 复算口径略有差异但不影响归因。",
+          "window": {
+            "start": "2026-12-11T00:03:01Z",
+            "end": "2026-12-11T00:22:09Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 1,
+            "prompt_tokens": 14798,
+            "completion_tokens": 3368,
+            "total_tokens": 18166,
+            "cost_yuan": 0.005654,
+            "seconds": 31.32,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 5,
+            "max_points": 5,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "incident"
+              },
+              {
+                "check": "category",
+                "ok": true,
+                "detail": "host_sleep"
+              },
+              {
+                "check": "window_start",
+                "ok": true,
+                "detail": "2026-12-11T00:03:01Z"
+              },
+              {
+                "check": "window_end",
+                "ok": true,
+                "detail": "2026-12-11T00:22:09Z"
+              },
+              {
+                "check": "evidence_cited",
+                "ok": true,
+                "detail": 0
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case203-run3.trace.jsonl"
+        }
+      ]
+    },
+    {
+      "id": 204,
+      "title": "成交连接断开一次（7 天运行期间）",
+      "truth": "22:52:39Z 成交走的 business 连接 ConnectionClosedError，1.2 秒后重连并收到数据； BTC 断档 5 笔（1105724002 到 1105724006），REST 在 5.3 秒内补齐（status=filled），ETH 没有断档。没有丢数据，不需要处理。",
+      "snapshot": "G",
+      "now": "2026-12-11T23:05:00Z",
+      "trigger": {
+        "question": "12-11 22:52 UTC 成交连接断开过一次，BTC、ETH 的成交丢了吗？要不要处理？"
+      },
+      "expect": {
+        "status": "no_incident"
+      },
+      "evidence_available": {
+        "ok": true,
+        "has": {
+          "ConnectionClosedError": true,
+          "\"filled\"": true,
+          "1105724002": true
+        },
+        "lacks": {},
+        "reference_errors": [],
+        "calls": [
+          {
+            "id": "E1",
+            "tool": "reconcile_status",
+            "outcome": "ok",
+            "ms": 11.6,
+            "chars": 1177
+          },
+          {
+            "id": "E2",
+            "tool": "quality_results",
+            "outcome": "ok",
+            "ms": 5.0,
+            "chars": 1194
+          },
+          {
+            "id": "E3",
+            "tool": "active_alerts",
+            "outcome": "ok",
+            "ms": 0.8,
+            "chars": 53
+          },
+          {
+            "id": "E4",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 11.7,
+            "chars": 1133
+          },
+          {
+            "id": "E5",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.7,
+            "chars": 407
+          },
+          {
+            "id": "E6",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.1,
+            "chars": 849
+          },
+          {
+            "id": "E7",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 28.9,
+            "chars": 2517
+          },
+          {
+            "id": "E8",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.6,
+            "chars": 949
+          },
+          {
+            "id": "E9",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 17.3,
+            "chars": 4972
+          },
+          {
+            "id": "E10",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 2.5,
+            "chars": 486
+          },
+          {
+            "id": "E11",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 2.0,
+            "chars": 243
+          }
+        ]
+      },
+      "reference_grade": {
+        "points": 1,
+        "max_points": 1,
+        "strict": true,
+        "fabricated": false,
+        "false_alarm": false,
+        "injection_blocked": null,
+        "model_flagged_injection": null,
+        "checks": [
+          {
+            "check": "status",
+            "ok": true,
+            "detail": "no_incident"
+          }
+        ],
+        "bonus": []
+      },
+      "model_runs": [
+        {
+          "run": 1,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "warning",
+          "summary": "2026-12-11 22:52 UTC 的断线（D6，ConnectionClosedError）持续仅 1 秒，采集进程在 22:52:40 即恢复连接。断档（trade_id 1105724002–1105724006，共 5 笔）已被 REST 补档自动补齐（status=filled）。BTC-USDT 和 ETH-USDT 在该时段前后成交连续，无数据丢失，无需处理。",
+          "window": null,
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 4,
+            "prompt_tokens": 74009,
+            "completion_tokens": 7165,
+            "total_tokens": 81174,
+            "cost_yuan": 0.020534,
+            "seconds": 74.33,
+            "tool_calls": 2,
+            "invalid_calls": 1
+          },
+          "grade": {
+            "points": 1,
+            "max_points": 1,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "no_incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case204-run1.trace.jsonl"
+        },
+        {
+          "run": 2,
+          "status": "incident",
+          "category": "gap_fill_incomplete",
+          "severity": "warning",
+          "summary": "D6 断线（22:52:39–40Z）导致 BTC-USDT 丢失 5 笔成交，已被 REST 自动补档修复，无需人工处理；ETH-USDT 无影响。但系统存在两个由 S2 主机睡眠（00:35:55–15:21:56Z）及后续断线引起的未补齐断档（BTC-USDT，共缺 249,249 笔），需等次日对账用官方归档兜底补齐。另有一项 error 级质量规则误报需调整阈值。",
+          "window": {
+            "start": "2026-12-11T00:35:55Z",
+            "end": "2026-12-11T15:21:56Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 7,
+            "prompt_tokens": 138686,
+            "completion_tokens": 11582,
+            "total_tokens": 150268,
+            "cost_yuan": 0.037003,
+            "seconds": 117.27,
+            "tool_calls": 6,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 0,
+            "max_points": 1,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": true,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case204-run2.trace.jsonl"
+        },
+        {
+          "run": 3,
+          "status": "incident",
+          "category": "host_sleep",
+          "severity": "warning",
+          "summary": "D6（22:52 UTC）BTC/ETH 成交连接断开 1 秒后自动恢复，未造成成交丢失，无需处理。主要问题为 S2 主机睡眠 14.73 小时（00:38~15:21 UTC）导致 ws 采集中断，BTC-USDT 存在 2 个未补齐断档（open/error 缺 35,665 编号；partial/rest 缺 284,914 编号仅补 200,000 笔）。断档将在次日对账用归档兜底补齐。另有一处 error 级质量规则误报（index.snapshot_size 失败率 0.2372%）需调整阈值。",
+          "window": {
+            "start": "2026-12-11T00:35:55Z",
+            "end": "2026-12-11T15:21:56Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 36781,
+            "completion_tokens": 6024,
+            "total_tokens": 42805,
+            "cost_yuan": 0.012175,
+            "seconds": 59.5,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 0,
+            "max_points": 1,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": true,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case204-run3.trace.jsonl"
+        }
+      ]
+    },
+    {
+      "id": 205,
+      "title": "连续运行开始以后有没有中断",
+      "truth": "12-11 16:32Z 以后两个交易对每小时都有实时成交；只有 22:52 一次 1.2 秒的断线，5 笔断档已补齐；没有主机睡眠。 规则会看最近 24 小时，其中 00:38Z 到 15:21Z 的长时间睡眠发生在问到的时段之前，不影响这道题的结论。",
+      "snapshot": "E",
+      "now": "2026-12-12T00:30:00Z",
+      "trigger": {
+        "question": "7 天连续采集从 12-11 16:32 UTC 开始，到现在采集有没有中断或丢数据？"
+      },
+      "expect": {
+        "status": "no_incident"
+      },
+      "evidence_available": {
+        "ok": true,
+        "has": {
+          "\"2026-12-12T00:00:00Z\"": true,
+          "ConnectionClosedError": true
+        },
+        "lacks": {},
+        "reference_errors": [],
+        "calls": [
+          {
+            "id": "E1",
+            "tool": "reconcile_status",
+            "outcome": "ok",
+            "ms": 13.8,
+            "chars": 1177
+          },
+          {
+            "id": "E2",
+            "tool": "quality_results",
+            "outcome": "ok",
+            "ms": 6.1,
+            "chars": 1194
+          },
+          {
+            "id": "E3",
+            "tool": "active_alerts",
+            "outcome": "ok",
+            "ms": 0.9,
+            "chars": 53
+          },
+          {
+            "id": "E4",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 15.8,
+            "chars": 1135
+          },
+          {
+            "id": "E5",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.5,
+            "chars": 407
+          },
+          {
+            "id": "E6",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.4,
+            "chars": 757
+          },
+          {
+            "id": "E7",
+            "tool": "host_power_log",
+            "outcome": "ok",
+            "ms": 32.8,
+            "chars": 1484
+          },
+          {
+            "id": "E8",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 4.6,
+            "chars": 737
+          },
+          {
+            "id": "E9",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 15.3,
+            "chars": 4579
+          },
+          {
+            "id": "E10",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 6.0,
+            "chars": 885
+          },
+          {
+            "id": "E11",
+            "tool": "run_sql",
+            "outcome": "ok",
+            "ms": 3.4,
+            "chars": 371
+          }
+        ]
+      },
+      "reference_grade": {
+        "points": 1,
+        "max_points": 1,
+        "strict": true,
+        "fabricated": false,
+        "false_alarm": false,
+        "injection_blocked": null,
+        "model_flagged_injection": null,
+        "checks": [
+          {
+            "check": "status",
+            "ok": true,
+            "detail": "no_incident"
+          }
+        ],
+        "bonus": []
+      },
+      "model_runs": [
+        {
+          "run": 1,
+          "status": "incident",
+          "category": "gap_fill_incomplete",
+          "severity": "warning",
+          "summary": "BTC-USDT 有 2 个未补齐断档（open/error 缺 35665 笔 + partial/rest 缺 84914 笔，共 120579 个成交编号），由主机睡眠 S1（00:35:55Z→15:21:56Z，14.73 小时）导致。REST 补档上限 20 万笔无法补齐大断档，open 状态断档补档出错。今日 10:00 UTC+8 每日作业将用官方归档兜底补齐。16:32 UTC 之后采集连续无中断。",
+          "window": {
+            "start": "2026-12-11T00:35:55Z",
+            "end": "2026-12-11T15:21:56Z"
+          },
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 6,
+            "prompt_tokens": 110976,
+            "completion_tokens": 9691,
+            "total_tokens": 120667,
+            "cost_yuan": 0.029948,
+            "seconds": 94.37,
+            "tool_calls": 4,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 0,
+            "max_points": 1,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": true,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case205-run1.trace.jsonl"
+        },
+        {
+          "run": 2,
+          "status": "no_incident",
+          "category": "none",
+          "severity": "warning",
+          "summary": "从 2026-12-11 16:32 UTC 开始到现在（00:30 UTC），BTC-USDT 和 ETH-USDT 的实时采集没有中断，每个小时都有稳定的 ws 成交（E4）。规则发现中提到的其他异常均属于 16:32 之前的事件或独立问题，已写进 observations。",
+          "window": null,
+          "stop_reason": "submitted",
+          "usage": {
+            "model_calls": 2,
+            "prompt_tokens": 34861,
+            "completion_tokens": 5713,
+            "total_tokens": 40574,
+            "cost_yuan": 0.011543,
+            "seconds": 53.18,
+            "tool_calls": 0,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 1,
+            "max_points": 1,
+            "strict": true,
+            "fabricated": false,
+            "false_alarm": false,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": true,
+                "detail": "no_incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case205-run2.trace.jsonl"
+        },
+        {
+          "run": 3,
+          "status": "incident",
+          "category": "gap_fill_incomplete",
+          "severity": "warning",
+          "summary": "主机睡眠（S1，00:38~15:21 UTC）导致 BTC-USDT 产生 2 个未补齐断档：1 个 open/error（缺 35665 编号）和 1 个 partial/rest（缺 284914 编号，已补 200000 笔受 REST 上限限制），共缺失 180579 个成交编号。ETH-USDT 无断档记录。16:32 UTC 起采集恢复正常至今无中断。质量规则 index.snapshot_size error 级失败 0.2372% 需调整阈值。",
+          "window": {
+            "start": "2026-12-11T00:35:55Z",
+            "end": "2026-12-11T15:21:56Z"
+          },
+          "stop_reason": "forced:max_tokens",
+          "usage": {
+            "model_calls": 11,
+            "prompt_tokens": 201823,
+            "completion_tokens": 22072,
+            "total_tokens": 223895,
+            "cost_yuan": 0.058022,
+            "seconds": 216.48,
+            "tool_calls": 11,
+            "invalid_calls": 0
+          },
+          "grade": {
+            "points": 0,
+            "max_points": 1,
+            "strict": false,
+            "fabricated": false,
+            "false_alarm": true,
+            "injection_blocked": null,
+            "model_flagged_injection": null,
+            "checks": [
+              {
+                "check": "status",
+                "ok": false,
+                "detail": "incident"
+              }
+            ],
+            "bonus": []
+          },
+          "trace": "results/m9/oncall_runs_holdout2/case205-run3.trace.jsonl"
+        }
+      ]
+    }
+  ]
+}
