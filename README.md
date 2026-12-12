@@ -53,6 +53,10 @@
 
 ## 架构
 
+![系统架构](docs/img/architecture.png)
+
+完整分层图见 [docs/architecture.html](docs/architecture.html)（源文件，可在浏览器里打开）。下面是数据流的文字版：
+
 ```
 OKX WebSocket ──► 原始层（gzip 分段 + sha256 清单，只读）──► 队列 ──► 解析 / 断档检测 / 订单簿重建
 OKX REST（补档、参照快照）┘                                          │
