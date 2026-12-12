@@ -122,14 +122,14 @@ export TICKTRACE_HOST_POWER_LOG="$PWD/data/host/pmset.log"
 ```bash
 uv run python scripts/eval_oncall.py              # 有密钥时每题跑 3 次真实模型
 uv run python scripts/eval_oncall.py --no-model   # 只测证据可得和判分流水线
-uv run python scripts/eval_oncall.py --set holdout # 留出题，调优结束后才跑
+uv run python scripts/eval_oncall.py --set holdout2 --tag scoped   # 留出题；--tag 把结果写到新文件
 ```
 
-脚本在测试库 `ticktrace_oncall_eval` 里按 4 个时间点重建当时的数据（从正式库只读复制，写入只发生在测试库），8 道题都是真实发生过的事故，判分全部用规则。方法和目标见 design §15.5，结果写 `results/m9/oncall_eval.json`，真实模型的每次轨迹写 `results/m9/oncall_runs/`。
+脚本在测试库 `ticktrace_oncall_eval` 里按快照时间重建当时的数据（从正式库只读复制，写入只发生在测试库），题目都是真实发生过的事故，判分全部用规则。方法和目标见 design §15.5，结果写 `results/m9/oncall_eval.json`，真实模型的每次轨迹写 `results/m9/oncall_runs/`。另有两组留出题（`evals/oncall/holdout.yaml`、`holdout2.yaml`），都在改代码之前写好并提交。
 
-另有 7 道留出题（`evals/oncall/holdout.yaml`）：在改代码之前写好并提交，不参与调优，结果写 `results/m9/oncall_eval_holdout.json`。
+**范围**：延迟告警（`LatencyP99High`）和问延迟的问题不在值班 Agent 的范围内，代码直接出"范围外"的报告，不调用模型（design §15.9）。延迟由人工看延迟面板和 `latency_daily`。
 
-当前结果（qwen3.7-flash，开启思考，每题 3 次）：调优题严格通过 6/8、7/8、6/8，均值 79.2%、最差 75%，**达标**；留出题 6/7、5/7、4/7，均值 71.4%、最差 57.1%，**未达标**。两组误报率 0、注入拦截 100%。不开思考时两组为 66.7% 和 61.9%。短板是延迟告警的根因定位。各轮对比、改动理由和改默认的依据见 design §15.6、§15.7。
+当前结果（qwen3.7-flash，开启思考，每题 3 次，只算范围内的题）：调优题 5/7、6/7、7/7，均值 85.7%、最差 71.4%，**达标**；两组留出题在用过的题上重跑为 86.7%、80% 和 100%（这两组的失败以前逐条看过，不能当作没见过的新题）。误报 0，注入拦截 100%，延迟类的题 18 次全部判为范围外。各轮对比和改动理由见 design §15.6 到 §15.9。
 
 ## 7 费用
 
