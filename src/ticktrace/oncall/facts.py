@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ticktrace.oncall.report import CATEGORY_TEXT, Evidence, scan_injection
-from ticktrace.oncall.timeline import Event, disconnect_minutes_sql, latency_minutes_sql, root_window
 
 # 放进提示词的运维表（A 股、订单簿明细等与值班排查关系不大的表不列，模型需要时可调 sql_schema）
 OPS_TABLES = (
@@ -31,8 +30,6 @@ OPS_TABLES = (
 TYPE_ARGS = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
 # warn 级规则"每天万分之几的失败是正常的"（值班手册）；单次运行失败率到这个量级的十倍才算需要交代的异常
 MATERIAL_FAIL_RATE = 0.001
-# 这几类根因对应事件时间线里的事件（睡眠、断线、延迟尖峰），复核时提醒填 root_event
-TIMELINE_CATEGORIES = ("host_sleep", "network_disconnect", "latency")
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,8 +49,7 @@ def _iso(ts: datetime) -> str:
 
 
 def health_calls(start: datetime, end: datetime, *, alert: bool) -> list[tuple[str, dict[str, Any]]]:
-    """窗口 [start, end) 内的通用健康检查：成交覆盖、未补齐的断档、连接事件、主机睡眠，
-    以及事件时间线要用的每分钟断线和延迟尖峰。
+    """窗口 [start, end) 内的通用健康检查：成交覆盖、未补齐的断档、连接事件、主机睡眠。
 
     每日检查看交易日窗口内的成交笔数和窗口内发现的断档；告警触发看最近 24 小时每小时的实时成交，
     和所有还没补齐的断档。
@@ -107,10 +103,7 @@ def health_calls(start: datetime, end: datetime, *, alert: bool) -> list[tuple[s
                 "max_rows": 30,
             },
         ),
-        # 短睡眠也要：几分钟的合盖睡眠就能让唤醒后的延迟升到几十秒；合并和关联在事件时间线里做（timeline.py）
-        ("host_power_log", {"start": _iso(start), "end": _iso(end), "min_minutes": 0, "max_events": 10}),
-        ("run_sql", {"sql": disconnect_minutes_sql(s, e), "max_rows": 200}),
-        ("run_sql", {"sql": latency_minutes_sql(s, e), "max_rows": 200}),
+        ("host_power_log", {"start": _iso(start), "end": _iso(end), "min_minutes": 10, "max_events": 10}),
     ]
     return calls
 
@@ -235,8 +228,17 @@ def rule_findings(
                         material=r.get("severity") == "error" or _rate(r) >= MATERIAL_FAIL_RATE,
                     )
                 )
+        elif ev.tool == "host_power_log" and isinstance(p, dict):
+            for s in p.get("asleep_periods") or []:
+                span = f"{s.get('hours')} 小时，" if s.get("end") else ""
+                out.append(
+                    Finding(
+                        f"主机睡眠 {s.get('start')} → {s.get('end') or '窗口结束时仍在睡'}"
+                        f"（{span}{s.get('sleep_reason')}）（{ev.id}）。",
+                        material=False,
+                    )
+                )
         elif ev.tool == "run_sql" and isinstance(p, dict):
-            # 睡眠、断线分钟、延迟分钟由事件时间线整理（timeline.build_timeline），这里不重复
             sql = str(ev.args.get("sql", ""))
             rows = _rows(p)
             if "FROM gaps" in sql:
@@ -293,7 +295,6 @@ def review_submission(
     *,
     round_: int = 0,
     question: str | None = None,
-    events: list[Event] | None = None,
 ) -> list[str]:
     """提交前的复核，返回要模型重新考虑的意见；没有意见就接受。
 
@@ -303,13 +304,8 @@ def review_submission(
     - 提醒（只在第一次提交时给）：结论为"没有问题"而规则发现里有异常、类别是否回答了值班人员的问题。
       提醒之后模型原样再交也接受：结论仍由模型负责，这里不改它。
     """
-    events = events or []
-    out = []
-    # root_event 指向时间线里的事件时，window 由代码按事件起止填写；编号不存在是硬性意见
-    report, bad_root = root_window(report, events)
-    if bad_root:
-        out.append(bad_root)
     status, category = report.get("status"), report.get("category")
+    out = []
     if status == "no_incident" and category != "none":
         out.append(f"status 为 no_incident 时 category 应为 none，现在是 {category}。")
     if status in ("incident", "insufficient_evidence") and category == "none":
@@ -335,12 +331,6 @@ def review_submission(
             "质量规则大量失败、告警正在触发，即使原因已知、以后能兜底，也属于 incident；"
             "异常存在但既不能复现也无法解释时填 insufficient_evidence。"
             "如果复核后仍认为没有问题，请在 observations 里逐条写明理由再提交。"
-        )
-    if status == "incident" and category in TIMELINE_CATEGORIES and events and not report.get("root_event"):
-        out.append(
-            f"你填的根因类别是 {category}，事件时间线里有 {'、'.join(e.id for e in events[:12])} 等事件。"
-            "如果根因是其中一个事件，在 root_event 填它的编号（window 会按该事件的起止填写）；"
-            "注意时间线标出的关系：落在睡眠期间或唤醒后不久的断线和延迟尖峰，是那次睡眠的结果。"
         )
     if question and status == "incident":
         meaning = CATEGORY_TEXT.get(str(category), "")
