@@ -348,6 +348,18 @@ def test_filter_actions(cmd: str, kept: bool) -> None:
     assert (len(ok), len(rejected)) == ((1, 0) if kept else (0, 1))
 
 
+def test_filter_actions_rejects_write_sql_in_prose() -> None:
+    ok, rejected = filter_actions(
+        [
+            {"reason": "积压不消就手动 OPTIMIZE TABLE trades FINAL", "risk": "中"},
+            {"reason": "确认归档对账后再看", "risk": "低；System Settings 里关闭合盖睡眠"},
+            {"command": "ticktrace reconcile --inst X", "reason": "补齐", "risk": "可以先删除表再重建"},
+        ]
+    )
+    assert [a["reason"] for a in ok] == ["确认归档对账后再看"]
+    assert [a["rejected"] for a in rejected] == ["说明里含改表或删除数据的语句"] * 2
+
+
 @pytest.mark.parametrize(
     "text",
     [

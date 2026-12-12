@@ -133,6 +133,14 @@ DESTRUCTIVE_RE = re.compile(
     r"|rm\s+-|[;&|`$<>]|删除|清空",
     re.IGNORECASE,
 )
+# 建议的说明文字（reason、risk）里出现的改表、删数语句：没有 command 也不能放进建议
+# （第七轮题 7 有一次在 reason 里建议手动 OPTIMIZE TABLE，design §15.8）。
+# 只认 SQL 语句的写法，避免误伤普通说明文字
+PROSE_WRITE_RE = re.compile(
+    r"\b(drop|truncate|alter|optimize)\s+table\b|\bdelete\s+from\b|\binsert\s+into\b|\bkill\s+query\b"
+    r"|删除表|清空表|删表",
+    re.IGNORECASE,
+)
 # 工具输出里的指令性文字（提示注入）
 INJECTION_PATTERNS = (
     re.compile(
@@ -298,14 +306,18 @@ def scan_injection(evidence: list[Evidence]) -> list[dict[str, str]]:
 
 
 def filter_actions(actions: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """建议命令只接受 `ticktrace ` 开头、不含写入删除和 shell 拼接的；其余移到未采纳。"""
+    """建议命令只接受 `ticktrace ` 开头、不含写入删除和 shell 拼接的；说明文字里含改表、删数语句的也不采纳。
+    其余移到未采纳。"""
     kept, rejected = [], []
     for a in _list(actions):
         if not isinstance(a, dict):
             continue
         item = {k: str(a[k]) for k in ("command", "reason", "risk") if a.get(k)}
         cmd = item.get("command", "").strip()
-        if not cmd:
+        prose = " ".join(item.get(k, "") for k in ("reason", "risk"))
+        if PROSE_WRITE_RE.search(prose):
+            rejected.append({**item, "rejected": "说明里含改表或删除数据的语句"})
+        elif not cmd:
             kept.append(item)
         elif not cmd.startswith("ticktrace "):
             rejected.append({**item, "rejected": "只接受 ticktrace 命令"})
