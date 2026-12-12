@@ -14,7 +14,8 @@
     uv run python scripts/eval_oncall.py                    # 有密钥就跑真实模型，每题 3 次
     uv run python scripts/eval_oncall.py --runs 1 --cases 1 4
     uv run python scripts/eval_oncall.py --no-model         # 只做 1、2 两项
-    uv run python scripts/eval_oncall.py --set holdout      # 留出题 holdout.yaml，调优结束后只跑一次
+    uv run python scripts/eval_oncall.py --set holdout      # 第一组留出题 holdout.yaml
+    uv run python scripts/eval_oncall.py --set holdout2     # 第二组留出题 holdout2.yaml，调优结束后只跑一次
 """
 
 from __future__ import annotations
@@ -63,11 +64,18 @@ FIXTURES = Path("evals/oncall/fixtures")
 POWER_LOG = FIXTURES / "pmset_2026-12-10.log"
 RULES_FILE = Path("deploy/prometheus/rules/ticktrace.yml")
 OUT = Path("results/m9/oncall_eval.json")
-# 留出题（design §15.7）：题目、结果、轨迹都和调优题分开存
-HOLDOUT = {
-    "cases": Path("evals/oncall/holdout.yaml"),
-    "out": Path("results/m9/oncall_eval_holdout.json"),
-    "runs_dir": Path("results/m9/oncall_runs_holdout"),
+# 留出题（design §15.7、§15.8）：题目、结果、轨迹都和调优题分开存。第一组跑过后失败已逐条看过，第二组接替
+HOLDOUT_SETS = {
+    "holdout": {
+        "cases": Path("evals/oncall/holdout.yaml"),
+        "out": Path("results/m9/oncall_eval_holdout.json"),
+        "runs_dir": Path("results/m9/oncall_runs_holdout"),
+    },
+    "holdout2": {
+        "cases": Path("evals/oncall/holdout2.yaml"),
+        "out": Path("results/m9/oncall_eval_holdout2.json"),
+        "runs_dir": Path("results/m9/oncall_runs_holdout2"),
+    },
 }
 REGRADE_OUT = Path("results/m9/oncall_regrade.json")
 RUNS_DIR = Path("results/m9/oncall_runs")
@@ -563,9 +571,9 @@ def main() -> int:
     )
     ap.add_argument(
         "--set",
-        choices=("tune", "holdout"),
+        choices=("tune", *HOLDOUT_SETS),
         default="tune",
-        help="题集：tune 为调优题 cases.yaml（默认），holdout 为留出题 holdout.yaml",
+        help="题集：tune 为调优题 cases.yaml（默认），holdout、holdout2 为两组留出题",
     )
     ap.add_argument(
         "--regrade",
@@ -574,10 +582,11 @@ def main() -> int:
     )
     args = ap.parse_args()
     global CASES, OUT, RUNS_DIR
-    if args.set == "holdout":
+    if args.set in HOLDOUT_SETS:
         if args.regrade:
             ap.error("--regrade 只用于调优题")
-        CASES, OUT, RUNS_DIR = HOLDOUT["cases"], HOLDOUT["out"], HOLDOUT["runs_dir"]
+        hs = HOLDOUT_SETS[args.set]
+        CASES, OUT, RUNS_DIR = hs["cases"], hs["out"], hs["runs_dir"]
     if args.regrade:
         doc = regrade(args.regrade)
         write_result(REGRADE_OUT, __file__, doc)

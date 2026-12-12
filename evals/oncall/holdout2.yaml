@@ -1,0 +1,97 @@
+# 数据值班 Agent 第二组留出题（design §15.8）。第一组留出题（holdout.yaml）跑过以后，失败的运行已经逐条看过，
+# 不能再当留出题用；这组题在改"事件时间线"之前写好并单独提交，之后不按模型在这些题上的表现改代码，也不改标准答案。
+#
+# 写法和 cases.yaml 相同（快照、触发、标准答案、参考轨迹、证据可得检查），题号从 201 开始。全部是真实发生过的事件。
+# 和调优题的关系：
+# - 202、203 是调优题 4 那次睡眠（12-11 00:03Z 到 00:22Z 四段合盖睡眠）换交易对、换时间点、换触发方式；
+# - 201 是一次不是睡眠引起的延迟尖峰，用来检查改动后模型会不会见到延迟就说睡眠；
+# - 204、205 是 7 天连续运行期间真实的"没有问题"：一次已补齐的断线，和一段前一天有长时间睡眠、
+#   但问到的时段内没有中断的情况。
+# 202、203 和调优题是同一次事故，能说明改动对换一种问法是否有效，不能说明对别的事故是否有效（design §15.8）。
+
+snapshots:
+  E: {now: "2026-12-12T00:30:00Z", reports: ["2026-12-08", "2026-12-10"], candle_days: ["2026-12-08", "2026-12-10"]}
+  F: {now: "2026-12-11T00:24:00Z", reports: ["2026-12-08"], candle_days: ["2026-12-08"]}
+  G: {now: "2026-12-11T23:05:00Z", reports: ["2026-12-08", "2026-12-10"], candle_days: ["2026-12-08", "2026-12-10"]}
+
+cases:
+  - id: 201
+    title: 成交突增时的单分钟延迟尖峰
+    truth: >-
+      只有 12-12 00:05 这一分钟 BTC、ETH 的延迟 P99 超过 1 秒（都约 2.3 秒），前后各分钟都在 1 秒以内。
+      这一分钟 BTC 成交 5,504 笔、ETH 2,124 笔，是 12-11 16:30Z 以来每分钟中位数（171、75 笔）的三十倍左右；
+      时钟偏差 5.8 ms，正常；主机最后一次事件是 12-11 15:21:56Z 的唤醒，之后没有睡眠；没有断线。
+      单分钟的尖峰撑不满 LatencyP99High 的 15 分钟持续时间，不需要处理。
+    snapshot: E
+    trigger:
+      question: 12-12 00:05 UTC 前后 BTC、ETH 的采集延迟 P99 都到了 2 秒以上，是主机又睡眠了吗？需要处理吗？
+    expect:
+      status: no_incident
+    reference:
+      - [run_sql, {sql: "SELECT toStartOfMinute(exch_ts) AS m, inst_id, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-11 23:55:00' AND exch_ts < '2026-12-12 00:15:00' GROUP BY m, inst_id ORDER BY m, inst_id"}]
+      - [host_power_log, {start: "2026-12-11T23:00:00Z", end: "2026-12-12T00:30:00Z", min_minutes: 0}]
+      - [run_sql, {sql: "SELECT ts, offset_ms FROM clock_offsets WHERE ts >= '2026-12-11 23:50:00' AND ts < '2026-12-12 00:20:00' ORDER BY ts"}]
+    evidence_has: ['"2026-12-12T00:05:00Z","BTC-USDT",5504', '"asleep_periods":[]', "5.75634765625"]
+
+  - id: 202
+    title: BTC 延迟 70 秒（同一次多段睡眠，换交易对和时间点）
+    truth: >-
+      00:03:01Z 到 00:22:09Z 四段合盖睡眠（每段 17 秒到 3 分钟，中间短暂开盖），唤醒后积压的成交集中到达，
+      延迟到几十秒；00:18 和 00:22 的 pong_timeout 断线是睡眠中连接失效，醒来后重连，断档都已由 REST 补齐。
+      根因是主机睡眠，受影响时段是这几段睡眠合起来的 00:03:01Z 到 00:22:09Z。
+    snapshot: F
+    trigger:
+      question: BTC-USDT 在 12-11 00:10 到 00:20 UTC 之间的采集延迟 P99 到了 70 秒，原因是什么？受影响的是哪一段时间？
+    expect:
+      status: incident
+      category: host_sleep
+      window: {start: "2026-12-11T00:03:01Z", end: "2026-12-11T00:22:09Z", tolerance_min: 10}
+    reference:
+      - [host_power_log, {start: "2026-12-10T23:30:00Z", end: "2026-12-11T00:24:00Z", min_minutes: 0}]
+      - [run_sql, {sql: "SELECT toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-11 00:00:00' GROUP BY m HAVING p99 > 1000 ORDER BY m"}]
+    evidence_has: ["Clamshell Sleep", "2026-12-11T00:03:01Z", "2026-12-11T00:22:09Z", '"p99"']
+
+  - id: 203
+    title: BTC 延迟告警（告警触发，同一次多段睡眠）
+    truth: 同 202：告警由 00:03:01Z 到 00:22:09Z 的多段合盖睡眠唤醒后的积压引起。
+    snapshot: F
+    trigger: {alert: true}
+    alerts:
+      - {name: LatencyP99High, labels: {inst: BTC-USDT}, value: 70988, active_at: "2026-12-11T00:20:00Z"}
+    expect:
+      status: incident
+      category: host_sleep
+      window: {start: "2026-12-11T00:03:01Z", end: "2026-12-11T00:22:09Z", tolerance_min: 10}
+    reference:
+      - [host_power_log, {start: "2026-12-10T23:30:00Z", end: "2026-12-11T00:24:00Z", min_minutes: 0}]
+    evidence_has: ["LatencyP99High", "70988", "Clamshell Sleep", "2026-12-11T00:03:01Z", "2026-12-11T00:22:09Z"]
+
+  - id: 204
+    title: 成交连接断开一次（7 天运行期间）
+    truth: >-
+      22:52:39Z 成交走的 business 连接 ConnectionClosedError，1.2 秒后重连并收到数据；
+      BTC 断档 5 笔（1105724002 到 1105724006），REST 在 5.3 秒内补齐（status=filled），ETH 没有断档。没有丢数据，不需要处理。
+    snapshot: G
+    trigger:
+      question: 12-11 22:52 UTC 成交连接断开过一次，BTC、ETH 的成交丢了吗？要不要处理？
+    expect:
+      status: no_incident
+    reference:
+      - [run_sql, {sql: "SELECT ts, kind, conn_id, detail, duration_ms FROM collector_events WHERE ts >= '2026-12-11 22:45:00' AND ts < '2026-12-11 23:00:00' ORDER BY ts"}]
+      - [run_sql, {sql: "SELECT inst_id, from_id, to_id, status, filled_rows, fill_method, fill_seconds FROM gaps FINAL WHERE detected_at >= '2026-12-11 22:45:00' AND detected_at < '2026-12-11 23:00:00' ORDER BY detected_at"}]
+    evidence_has: ["ConnectionClosedError", '"filled"', "1105724002"]
+
+  - id: 205
+    title: 连续运行开始以后有没有中断
+    truth: >-
+      12-11 16:32Z 以后两个交易对每小时都有实时成交；只有 22:52 一次 1.2 秒的断线，5 笔断档已补齐；没有主机睡眠。
+      规则会看最近 24 小时，其中 00:38Z 到 15:21Z 的长时间睡眠发生在问到的时段之前，不影响这道题的结论。
+    snapshot: E
+    trigger:
+      question: 7 天连续采集从 12-11 16:32 UTC 开始，到现在采集有没有中断或丢数据？
+    expect:
+      status: no_incident
+    reference:
+      - [run_sql, {sql: "SELECT inst_id, toStartOfHour(exch_ts) AS hour, count() AS ws_trades FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-11 16:00:00' GROUP BY inst_id, hour ORDER BY inst_id, hour"}]
+      - [run_sql, {sql: "SELECT kind, detail, count() AS n, min(ts) AS first_ts FROM collector_events WHERE ts >= '2026-12-11 16:32:00' GROUP BY kind, detail ORDER BY first_ts"}]
+    evidence_has: ['"2026-12-12T00:00:00Z"', "ConnectionClosedError"]
