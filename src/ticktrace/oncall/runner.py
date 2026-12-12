@@ -25,6 +25,7 @@ from ticktrace.oncall.model import ChatModel
 from ticktrace.oncall.pricing import Price
 from ticktrace.oncall.prompt import Trigger, day_window, system_prompt, task_text
 from ticktrace.oncall.report import Evidence, failed_report, finalize, render_markdown, rule_severity
+from ticktrace.oncall.timeline import build_timeline, render, root_window
 
 CN_OFFSET = timedelta(hours=8)
 
@@ -122,9 +123,16 @@ async def run_oncall(
             window_end=window_end,
             alert=trigger.day is None,
         ) + injection_findings(pre)
+        events = build_timeline(pre, window_end=window_end)
         schema = schema_brief(await session.peek("sql_schema", {}))
         system = system_prompt()
-        task = task_text(trigger, evidence_block(pre), findings=[f.text for f in findings], schema=schema)
+        task = task_text(
+            trigger,
+            evidence_block(pre),
+            findings=[f.text for f in findings],
+            schema=schema,
+            timeline=render(events),
+        )
         outcome: Outcome = await run_agent(
             model,
             session,
@@ -133,11 +141,15 @@ async def run_oncall(
             task=task,
             price=price,
             limits=limits,
-            review=lambda report, n: review_submission(report, findings, round_=n, question=trigger.question),
+            review=lambda report, n: review_submission(
+                report, findings, round_=n, question=trigger.question, events=events
+            ),
         )
     evidence = session.evidence
     if outcome.submitted is not None:
-        report = finalize(outcome.submitted, evidence, rule_level=level, rule_reasons=reasons)
+        # root_event 指向时间线里的事件时，window 按事件起止填写（design §15.8）
+        submitted, _ = root_window(outcome.submitted, events)
+        report = finalize(submitted, evidence, rule_level=level, rule_reasons=reasons)
     else:
         reason = outcome.error or outcome.stop_reason
         report = failed_report(reason, evidence, rule_level=level, rule_reasons=reasons)
@@ -174,6 +186,7 @@ async def run_oncall(
     }
     trace = [
         {"type": "prompt", "system": system, "task": task, "tools": [t["function"]["name"] for t in tools]},
+        {"type": "timeline", "events": [{"id": e.id, "line": e.line()} for e in events]},
         *[{"type": "evidence", **e.row(max_chars=100_000)} for e in evidence],
         *outcome.trajectory,
     ]

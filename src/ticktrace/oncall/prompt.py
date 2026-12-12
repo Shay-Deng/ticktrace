@@ -30,6 +30,10 @@ status 按数据和服务的实际状态判断，不按原因是否已知、是�
 category 写对触发问题最直接的根因：问的是"为什么中断"，就填中断的原因；\
 问的是"为什么没补齐"，就填补档本身的问题。同时看到的其他异常写进 findings 或 observations。
 window 填受影响时段的起止（UTC），取自直接证据（例如主机睡眠时段、断线和恢复的时间、断档对应的成交时间）。
+根因是"事件时间线"里的某个事件时，root_event 填它的编号（如 S1），window 由代码按该事件的起止填写。
+事件时间线里代码已经标出断线、延迟尖峰和睡眠的时间关系：落在睡眠期间或唤醒后不久的断线和延迟尖峰，\
+是那次睡眠的结果（睡眠时进程暂停，醒来后连接超时重连、积压的成交集中到达），根因是睡眠，不是网络或延迟本身；\
+附近没有睡眠和断线的延迟尖峰，要看当时的成交笔数、两个交易对是否同时升高和时钟偏差。
 key_facts 写回答问题所需的关键数字（时段起止、时长、笔数、比例），数字直接取自证据。
 
 下面是值班手册。
@@ -62,7 +66,12 @@ def system_prompt() -> str:
 
 
 def task_text(
-    trigger: Trigger, evidence_block: str, *, findings: list[str] | None = None, schema: str = ""
+    trigger: Trigger,
+    evidence_block: str,
+    *,
+    findings: list[str] | None = None,
+    schema: str = "",
+    timeline: list[str] | None = None,
 ) -> str:
     now = trigger.now.astimezone(UTC).isoformat().replace("+00:00", "Z")
     lines = [f"当前时间：{now}（UTC）。"]
@@ -78,6 +87,8 @@ def task_text(
         lines.append(f"值班人员的问题：{trigger.question}")
     lines += ["", "## 规则发现（代码根据下面的证据整理，不一定都是问题，但结论里要逐条交代）", ""]
     lines += [f"- {f}" for f in findings] if findings else ["- 没有发现需要交代的异常。"]
+    lines += ["", "## 事件时间线（代码从下面的证据整理：睡眠、断线、延迟尖峰，按开始时间排序）", ""]
+    lines += [f"- {t}" for t in timeline] if timeline else ["- 窗口内没有睡眠、断线和延迟尖峰。"]
     lines += [
         "",
         "## 规则先取到的证据（之后请有针对性地用工具补充，最后调用 submit_report）",

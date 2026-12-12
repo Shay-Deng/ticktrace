@@ -31,7 +31,10 @@ def sql_ev(sql: str, columns: list[str], rows: list[list[Any]]) -> Evidence:
 def test_health_calls_pass_sql_guard() -> None:
     for alert in (True, False):
         calls = health_calls(datetime(2026, 12, 10, 16, tzinfo=UTC), T, alert=alert)
-        assert [n for n, _ in calls] == ["run_sql", "run_sql", "run_sql", "host_power_log"]
+        names = ["run_sql", "run_sql", "run_sql", "host_power_log", "run_sql", "run_sql"]
+        assert [n for n, _ in calls] == names
+        # 短睡眠也要取：几分钟的睡眠就能让唤醒后的延迟升到几十秒
+        assert dict(calls)["host_power_log"]["min_minutes"] == 0
         for name, args in calls:
             if name == "run_sql":
                 check_sql(args["sql"], database="ticktrace")
@@ -64,15 +67,15 @@ def test_findings_gaps_alerts_power_and_missing_day() -> None:
     ]
     out = rule_findings(evidence, day="2026-12-09", window_end=T, alert=False)
     text = "\n".join(f.text for f in out)
-    # 睡眠本身不算异常，其余都算
-    assert [f.material for f in out] == [True, True, True, True, True, False]
+    # 睡眠交给事件时间线整理，不在规则发现里重复
+    assert [f.material for f in out] == [True, True, True, True, True]
     assert "没有交易日 2026-12-09 的日报" in text
     assert "交易日 2026-12-09 没有对账记录" in text
     assert "告警 A 正在触发" in text
     assert "告警 B" not in text
     assert "status=partial，fill_method=rest，缺 300 个编号，已补 200 笔" in text
     assert "交易日 2026-12-09 在 trades 里没有任何成交" in text
-    assert "窗口结束时仍在睡（Clamshell Sleep）" in text
+    assert "睡" not in text
 
 
 def test_findings_quality_rate_is_per_run_and_scoped() -> None:

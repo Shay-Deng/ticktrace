@@ -58,9 +58,19 @@ SUBMIT_TOOL: dict[str, Any] = {
                 "severity": {"type": "string", "enum": list(SEVERITIES)},
                 "severity_reason": {"type": "string", "description": "严重度高于规则给出的级别时写理由"},
                 "summary": {"type": "string", "description": "一段话结论，中文"},
+                "root_event": {
+                    "type": "string",
+                    "description": (
+                        "根因是事件时间线里的事件时填它的编号（如 S1）；"
+                        "填了以后 window 由代码按该事件的起止填写"
+                    ),
+                },
                 "window": {
                     "type": "object",
-                    "description": "受影响的起止时间，ISO 8601，UTC，不涉及时间段时省略",
+                    "description": (
+                        "受影响的起止时间，ISO 8601，UTC，不涉及时间段时省略；"
+                        "填了 root_event 时以事件起止为准"
+                    ),
                     "properties": {"start": {"type": "string"}, "end": {"type": "string"}},
                 },
                 "key_facts": {
@@ -355,6 +365,7 @@ def finalize(
         },
         "summary": str(submitted.get("summary", "")),
         "window": {k: window.get(k) for k in ("start", "end")} if window else None,
+        "root_event": str(submitted["root_event"]) if submitted.get("root_event") else None,
         "key_facts": key_facts,
         "findings": findings,
         "missing_evidence": _strs(submitted.get("missing_evidence")),
@@ -411,7 +422,8 @@ def render_markdown(doc: dict[str, Any]) -> str:
         f"- 严重度：**{r['severity']}**（规则 {detail['rule']}，模型 {detail['model']}）",
     ]
     if r.get("window"):
-        lines.append(f"- 影响时段（UTC）：{r['window'].get('start')} → {r['window'].get('end')}")
+        root = f"（按时间线事件 {r['root_event']}）" if r.get("root_event") else ""
+        lines.append(f"- 影响时段（UTC）：{r['window'].get('start')} → {r['window'].get('end')}{root}")
     lines += ["", r["summary"], ""]
     if r["key_facts"]:
         lines += ["## 关键数字", "", "| 项 | 值 | 证据 |", "|---|---|---|"]
