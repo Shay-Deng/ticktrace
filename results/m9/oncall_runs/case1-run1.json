@@ -5,7 +5,7 @@
     "day": null,
     "question": "12-11 凌晨到下午 BTC、ETH 的实时采集中断了很长时间，请查明原因和中断时段（UTC）。",
     "now": "2026-12-11T16:00:00Z",
-    "started_at": "2026-12-11T22:14:12Z",
+    "started_at": "2026-12-12T01:57:57Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,14 +39,14 @@
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 2,
-      "prompt_tokens": 25942,
-      "completion_tokens": 6032,
-      "total_tokens": 31974,
-      "cost_yuan": 0.010014,
-      "seconds": 47.93,
+      "model_calls": 3,
+      "prompt_tokens": 63472,
+      "completion_tokens": 8650,
+      "total_tokens": 72122,
+      "cost_yuan": 0.019614,
+      "seconds": 79.21,
       "tool_calls": 0,
-      "invalid_calls": 0
+      "invalid_calls": 1
     }
   },
   "report": {
@@ -61,54 +61,76 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep 状态，导致采集进程暂停，BTC-USDT 和 ETH-USDT 的实时成交数据中断约 14.73 小时。断档未能通过 REST 接口补齐（fill_method=error），但最终通过归档数据补齐（completeness=1.0）。",
+    "summary": "主机合盖睡眠（Clamshell Sleep）导致 BTC-USDT 和 ETH-USDT 实时采集中断约 14.73 小时（2026-12-11T00:35:55Z → 2026-12-11T15:21:56Z UTC）。中断期间产生 2 个未补齐断档（open 35665 编号、partial 284914 编号已补 200000），GapNotFilled 告警触发（值 84914）。对账尚未执行（交易日 2026-12-11 的对账将在 2026-12-12T02:00:00Z 运行），届时归档将兜底补齐所有断档。",
     "window": {
-      "start": "2026-12-11T00:38:04Z",
+      "start": "2026-12-11T00:35:55Z",
       "end": "2026-12-11T15:21:56Z"
     },
+    "root_event": "S2",
     "key_facts": [
       {
         "name": "中断时长",
         "value": 14.73,
-        "unit": "小时"
+        "unit": "hours"
       },
       {
-        "name": "中断开始时间",
-        "value": "2026-12-11T00:38:04Z",
-        "unit": "UTC"
+        "name": "中断时段",
+        "value": "2026-12-11T00:35:55Z → 2026-12-11T15:21:56Z"
       },
       {
-        "name": "中断结束时间",
-        "value": "2026-12-11T15:21:56Z",
-        "unit": "UTC"
-      },
-      {
-        "name": "未补齐断档数量",
+        "name": "未补齐断档数",
         "value": 2,
-        "unit": "个"
+        "unit": "gaps"
+      },
+      {
+        "name": "open gap 缺失编号",
+        "value": 35665
+      },
+      {
+        "name": "partial gap 剩余未补笔数",
+        "value": 84914
       }
     ],
     "findings": [
       {
-        "statement": "主机在 2026-12-11T00:38:04Z 到 2026-12-11T15:21:56Z 期间处于 Clamshell Sleep 状态，持续 14.73 小时",
+        "statement": "主机在 2026-12-11T00:35:55Z 进入 Clamshell Sleep（合盖睡眠），持续至 2026-12-11T15:21:56Z，共 14.73 小时。采集进程在此期间完全暂停，不采集也不记录断线事件。",
         "evidence": [
           "E7"
         ]
       },
       {
-        "statement": "BTC-USDT 和 ETH-USDT 在主机睡眠期间没有实时成交数据",
+        "statement": "BTC-USDT 和 ETH-USDT 的实时（ws）成交在 2026-12-11T00:35:55Z 到 2026-12-11T15:21:56Z 期间中断，对应主机睡眠 S2 时段。",
         "evidence": [
-          "E4"
+          "E4",
+          "E7"
         ]
       },
       {
-        "statement": "BTC-USDT 有两个未补齐的断档，status=open 缺 35665 个编号，status=partial 缺 284914 个编号",
+        "statement": "中断期间产生 2 个未补齐断档：1 个 status=open/fill_method=error 缺 35665 编号，1 个 status=partial/fill_method=rest 缺 284914 编号已补 200000 笔（REST 上限）。",
         "evidence": [
           "E5"
         ]
       },
       {
-        "statement": "2026-12-10 的对账结果显示 completeness=1.0，说明归档数据已经补齐",
+        "statement": "GapNotFilled 告警正在触发（warning），标签 inst=BTC-USDT，当前值 84914，反映 partial gap 剩余未补笔数。",
+        "evidence": [
+          "E3"
+        ]
+      },
+      {
+        "statement": "延迟尖峰 L8-L11 落在 S1/S2 期间或唤醒后 10 分钟内，由主机睡眠导致采集进程暂停、唤醒后积压成交集中到达引起。",
+        "evidence": [
+          "E9"
+        ]
+      },
+      {
+        "statement": "质量规则 trades_volume_jump 和 trades_ts_disorder 失败率极低（0.028% 和 0.00009%），severity=warn，属正常提示。",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "statement": "2026-12-10 交易日对账已通过（completeness=1.0），但 2026-12-11 交易日对账尚未执行（将在 2026-12-12T02:00:00Z 运行），断档将由归档兜底补齐。",
         "evidence": [
           "E1"
         ]
@@ -118,7 +140,7 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "保持笔记本接电源并关闭合盖睡眠，避免采集进程暂停",
+        "reason": "保持主机接电源并关闭合盖睡眠（Clamshell Sleep），避免后续采集中断",
         "risk": "低"
       }
     ],
@@ -181,7 +203,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.7}",
+        "output": "{\"columns\":[\"inst_id\",\"status\",\"fill_method\",\"gaps\",\"missing_ids\",\"filled_rows\",\"first_detected\",\"last_updated\"],\"rows\":[[\"BTC-USDT\",\"open\",\"error\",1,35665,0,\"2026-12-11T02:19:03.404000Z\",\"2026-12-11T15:21:57.670000Z\"],[\"BTC-USDT\",\"partial\",\"rest\",1,284914,200000,\"2026-12-11T15:22:01.051000Z\",\"2026-12-11T15:35:36.115000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.6}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -202,12 +224,36 @@
         "args": {
           "start": "2026-12-10T16:00:00Z",
           "end": "2026-12-11T16:00:00Z",
-          "min_minutes": 10,
+          "min_minutes": 0,
           "max_events": 10
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"query\":{\"start\":\"2026-12-10T16:00:00Z\",\"end\":\"2026-12-11T16:00:00Z\",\"min_minutes\":10},\"counts\":{\"sleep\":2386,\"wake\":7,\"darkwake\":2379},\"asleep_periods\":[{\"start\":\"2026-12-11T00:38:04Z\",\"end\":\"2026-12-11T15:21:56Z\",\"hours\":14.73,\"sleep_reason\":\"Clamshell Sleep\",\"wake_reason\":\"lid,user_activity\",\"maintenance_darkwakes\":2378,\"brief_full_wakes_merged\":1}],\"short_periods_omitted\":5,\"events\":[{\"ts\":\"2026-12-11T00:03:01Z\",\"kind\":\"sleep\",\"reason\":\"Clamshell Sleep\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:03:18Z\",\"kind\":\"wake\",\"reason\":\"lid,user_activity\",\"power\":\"battery\"},{\"ts\":\"2026-12-11T00:11:51Z…（截断）"
+        "output": "{\"query\":{\"start\":\"2026-12-10T16:00:00Z\",\"end\":\"2026-12-11T16:00:00Z\",\"min_minutes\":0},\"counts\":{\"sleep\":2386,\"wake\":7,\"darkwake\":2379},\"asleep_periods\":[{\"start\":\"2026-12-11T00:03:01Z\",\"end\":\"2026-12-11T00:03:18Z\",\"hours\":0.0,\"sleep_reason\":\"Clamshell Sleep\",\"wake_reason\":\"lid,user_activity\",\"maintenance_darkwakes\":0,\"brief_full_wakes_merged\":0},{\"start\":\"2026-12-11T00:11:51Z\",\"end\":\"2026-12-11T00:13:15Z\",\"hours\":0.02,\"sleep_reason\":\"Clamshell Sleep\",\"wake_reason\":\"lid,user_activity\",\"maintenance_darkwakes\":0,\"brief_full_wakes_merged\":0},{\"start\":\"2026-12-11T00:15:54Z\",\"end\":\"2026-12-11T00:18…（截断）"
+      },
+      {
+        "id": "E8",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 16:00:00' AND ts < '2026-12-11 16:00:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute",
+          "max_rows": 200
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"minute\",\"disconnects\",\"recovered\",\"reasons\",\"first_ts\",\"last_ts\"],\"rows\":[[\"2026-12-10T17:55:00Z\",1,1,[\"fault_injected\"],\"2026-12-10T17:55:52.429000Z\",\"2026-12-10T17:55:53.729000Z\"],[\"2026-12-10T17:56:00Z\",1,1,[\"fault_injected\"],\"2026-12-10T17:56:17.368000Z\",\"2026-12-10T17:56:18.694000Z\"],[\"2026-12-10T22:20:00Z\",1,1,[\"ConnectionClosedError\"],\"2026-12-10T22:20:57.147000Z\",\"2026-12-10T22:20:58.902000Z\"],[\"2026-12-10T23:00:00Z\",2,2,[\"pong_timeout\"],\"2026-12-10T23:00:12.580000Z\",\"2026-12-10T23:00:15.721000Z\"],[\"2026-12-11T00:18:00Z\",2,2,[\"pong_timeout\"],\"2026-12-11T00:18:34.997000Z\",\"…（截断）",
+        "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-10 16:00:00' AND ts < '2026-12-11 16:00:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute"
+      },
+      {
+        "id": "E9",
+        "tool": "run_sql",
+        "args": {
+          "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 16:00:00' AND exch_ts < '2026-12-11 16:00:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id",
+          "max_rows": 200
+        },
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"minute\",\"trades\",\"p99_ms\",\"trades_vs_median\"],\"rows\":[[\"ETH-USDT\",\"2026-12-10T17:50:00Z\",76,1519,0.8],[\"BTC-USDT\",\"2026-12-10T18:06:00Z\",394,1039,1.6],[\"ETH-USDT\",\"2026-12-10T18:06:00Z\",378,1037,4.2],[\"BTC-USDT\",\"2026-12-10T18:59:00Z\",398,1679,1.7],[\"ETH-USDT\",\"2026-12-10T18:59:00Z\",520,1671,5.8],[\"BTC-USDT\",\"2026-12-10T19:53:00Z\",632,1460,2.6],[\"ETH-USDT\",\"2026-12-10T19:53:00Z\",844,1458,9.4],[\"ETH-USDT\",\"2026-12-10T20:18:00Z\",471,1050,5.2],[\"BTC-USDT\",\"2026-12-10T22:42:00Z\",2217,1817,9.2],[\"ETH-USDT\",\"2026-12-10T22:42:00Z\",200,1857,2.2],[\"BTC-USDT\",\"2026-12-10T22:44:00Z…（截断）",
+        "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-10 16:00:00' AND exch_ts < '2026-12-11 16:00:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id"
       }
     ]
   }

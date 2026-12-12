@@ -5,7 +5,7 @@
     "day": "2026-12-08",
     "question": "2026-12-08 的日报里 trades_volume_jump 规则失败了 42,023 笔，是数据真有问题，还是规则有问题？",
     "now": "2026-12-10T22:38:30Z",
-    "started_at": "2026-12-11T22:43:18Z",
+    "started_at": "2026-12-12T02:25:07Z",
     "model": "qwen3.7-flash",
     "price": {
       "source": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash",
@@ -39,13 +39,13 @@
     "stop_reason": "submitted",
     "error": null,
     "usage": {
-      "model_calls": 6,
-      "prompt_tokens": 73846,
-      "completion_tokens": 10393,
-      "total_tokens": 84239,
-      "cost_yuan": 0.023084,
-      "seconds": 99.75,
-      "tool_calls": 4,
+      "model_calls": 7,
+      "prompt_tokens": 91517,
+      "completion_tokens": 9223,
+      "total_tokens": 100740,
+      "cost_yuan": 0.025682,
+      "seconds": 97.42,
+      "tool_calls": 5,
       "invalid_calls": 0
     }
   },
@@ -59,75 +59,71 @@
       "model": "warning",
       "model_reason": ""
     },
-    "summary": "2026-12-08 交易日 trades_volume_jump 规则失败 42,023 笔（日报汇总值）是规则阈值设置不合理导致的误报，不是数据质量问题。对账已通过（completeness=1.0），数据分布正常（p999=0.831，最大 15.783 为真实大额交易）。规则最高单次失败率达 2.55%，远超手册所述\"万分之几正常\"范围。需调高阈值以减少误报。",
+    "summary": "2026-12-08 交易日 trades_volume_jump 规则失败 42,023 笔是规则阈值问题，不是数据质量问题。该日所有成交（BTC-USDT 799,987 笔 + ETH-USDT 346,911 笔）均来自 archive（OKX 官方归档），ws 实时采集尚未上线（实时采集从 2026-12-10 才开始）。trades_volume_jump 规则的阈值基于 ws 实时数据的成交量分布校准，而 archive 数据的分布不同，导致误报。最高失败率 2.5554%（20443/799987），远高于 warn 级规则预期的万分之几。对账已通过（completeness=1.0），数据本身完整无误。",
     "window": {
-      "start": "2026-12-07T16:00:00Z",
-      "end": "2026-12-08T16:00:00Z"
+      "start": "2026-12-10T22:27:35Z",
+      "end": "2026-12-10T22:37:58Z"
     },
+    "root_event": null,
     "key_facts": [
       {
-        "name": "对账完整率",
-        "value": 1.0,
-        "evidence": [
-          "E1",
-          "E2"
-        ]
+        "name": "总成交笔数",
+        "value": 1146898,
+        "unit": "笔"
       },
       {
-        "name": "trades_volume_jump 最高单次失败率",
-        "value": 2.5554,
-        "unit": "%",
-        "evidence": [
-          "E3"
-        ]
-      },
-      {
-        "name": "BTC-USDT 当日成交笔数",
+        "name": "BTC-USDT 成交笔数",
         "value": 799987,
-        "unit": "笔",
-        "evidence": [
-          "E5"
-        ]
+        "unit": "笔"
       },
       {
-        "name": "BTC-USDT size p999",
-        "value": 0.831,
-        "evidence": [
-          "E9"
-        ]
+        "name": "ETH-USDT 成交笔数",
+        "value": 346911,
+        "unit": "笔"
       },
       {
-        "name": "BTC-USDT size max",
-        "value": 15.783,
-        "evidence": [
-          "E9"
-        ]
+        "name": "数据来源",
+        "value": "archive"
+      },
+      {
+        "name": "trades_volume_jump 最高失败率",
+        "value": 2.5554,
+        "unit": "%"
+      },
+      {
+        "name": "对账完整率",
+        "value": 1.0
+      },
+      {
+        "name": "对账状态",
+        "value": "passed"
       }
     ],
     "findings": [
       {
-        "statement": "对账通过，数据完整，无断档、无主机睡眠、无连接中断",
+        "statement": "2026-12-08 交易日 trades 表中所有成交均为 archive source，无 ws 数据",
         "evidence": [
-          "E1",
-          "E2",
-          "E5",
-          "E6",
-          "E7",
-          "E8"
-        ]
-      },
-      {
-        "statement": "trades_volume_jump 规则在多个 run 中失败，最高单次失败率 2.5554%（20443/799987），远超 warn 级规则预期的万分之几正常水平",
-        "evidence": [
-          "E3"
-        ]
-      },
-      {
-        "statement": "BTC-USDT 当日成交量分布：p50=0.00021、p90=0.032、p99=0.214、p999=0.831、max=15.783，大单为分散的真实交易",
-        "evidence": [
-          "E9",
           "E11",
-          "E12"
+          "E14"
+        ]
+      },
+      {
+        "statement": "对账结果 completeness=1.0，passed=true，数据完整",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "statement": "trades_volume_jump 规则最高失败率 2.5554%（20443/799987），远低于 warn 级预期的万分之几",
+        "evidence": [
+          "E3",
+          "E13"
+        ]
+      },
+      {
+        "statement": "BTC-USDT p99 size=0.2645，ETH-USDT p99 size=4.9662，archive 数据成交量分布与 ws 不同",
+        "evidence": [
+          "E15"
         ]
       },
       {
@@ -141,8 +137,8 @@
     "observations": [],
     "suggested_actions": [
       {
-        "reason": "trades_volume_jump 规则阈值过低，导致大量正常大额交易被误报。建议查看 config/quality.yaml 中该规则的阈值配置，根据实际数据分布（p999≈0.83）适当提高阈值，使失败率回到万分之几的正常范围。",
-        "risk": "调高阈值后可能漏检真正的异常大单，建议先观察调整后几天的失败率再微调。"
+        "reason": "trades_volume_jump 规则阈值需按 archive 数据分布重新校准，或在配置中区分 source 设置不同阈值",
+        "risk": "不改阈值会导致每天 archive 导入后质量规则持续误报"
       }
     ],
     "rejected_actions": [],
@@ -202,7 +198,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",799987,\"2026-12-07T16:00:00.113000Z\",\"2026-12-08T15:59:59.857000Z\"],[\"ETH-USDT\",\"archive\",346911,\"2026-12-07T16:00:00.108000Z\",\"2026-12-08T15:59:58.645000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":13.7}",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"trades\",\"first_ts\",\"last_ts\"],\"rows\":[[\"BTC-USDT\",\"archive\",799987,\"2026-12-07T16:00:00.113000Z\",\"2026-12-08T15:59:59.857000Z\"],[\"ETH-USDT\",\"archive\",346911,\"2026-12-07T16:00:00.108000Z\",\"2026-12-08T15:59:58.645000Z\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":50,\"tables\":[\"trades\"],\"elapsed_ms\":12.4}",
         "sql": "SELECT inst_id, source, count() AS trades, min(exch_ts) AS first_ts, max(exch_ts) AS last_ts FROM trades WHERE exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
@@ -214,7 +210,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.5}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":50,\"tables\":[\"gaps\"],\"elapsed_ms\":2.6}",
         "sql": "SELECT inst_id, status, fill_method, count() AS gaps, sum(to_id - from_id + 1) AS missing_ids, sum(filled_rows) AS filled_rows, min(detected_at) AS first_detected, max(updated_at) AS last_updated FROM gaps FINAL WHERE status != 'filled' AND detected_at >= '2026-12-07 16:00:00' AND detected_at < '2026-12-08 16:00:00' GROUP BY inst_id, status, fill_method ORDER BY inst_id, status"
       },
       {
@@ -226,7 +222,7 @@
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.1}",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":30,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.0}",
         "sql": "SELECT kind, detail, count() AS n, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-07 16:00:00' AND ts < '2026-12-08 16:00:00' GROUP BY kind, detail ORDER BY first_ts"
       },
       {
@@ -235,60 +231,91 @@
         "args": {
           "start": "2026-12-07T16:00:00Z",
           "end": "2026-12-08T16:00:00Z",
-          "min_minutes": 10,
+          "min_minutes": 0,
           "max_events": 10
         },
         "by": "rule",
         "outcome": "ok",
-        "output": "{\"query\":{\"start\":\"2026-12-07T16:00:00Z\",\"end\":\"2026-12-08T16:00:00Z\",\"min_minutes\":10},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；end 为 null 表示到窗口结束时还在睡。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
+        "output": "{\"query\":{\"start\":\"2026-12-07T16:00:00Z\",\"end\":\"2026-12-08T16:00:00Z\",\"min_minutes\":0},\"counts\":{\"sleep\":0,\"wake\":0,\"darkwake\":0},\"asleep_periods\":[],\"short_periods_omitted\":0,\"events\":[],\"events_truncated\":false,\"note\":\"时间为 UTC。asleep_periods 是从入睡到下一次完整唤醒（wake）的时段，期间的维护唤醒（darkwake）只计数；两段之间不到 1 分钟的完整唤醒已并入同一段。睡眠期间用户进程（含容器）暂停运行。与窗口有重叠的睡眠时段按真实起止给出，起点可能早于窗口；end 为 null 表示到窗口结束时还在睡。events 未列出维护唤醒及其后的维护性入睡，include_darkwake=true 可列出。窗口内没有任何睡眠、唤醒记录（日志可能没有覆盖这段时间）。\"}"
       },
       {
         "id": "E9",
         "tool": "run_sql",
         "args": {
-          "sql": "SELECT quantile(0.5)(size) AS p50, quantile(0.9)(size) AS p90, quantile(0.99)(size) AS p99, quantile(0.999)(size) AS p999, max(size) AS max_size, count() AS total FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive'",
-          "max_rows": 10
+          "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-07 16:00:00' AND ts < '2026-12-08 16:00:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute",
+          "max_rows": 200
         },
-        "by": "model",
+        "by": "rule",
         "outcome": "ok",
-        "output": "{\"columns\":[\"p50\",\"p90\",\"p99\",\"p999\",\"max_size\",\"total\"],\"rows\":[[\"0.00021000\",\"0.03199758\",\"0.21357495\",\"0.83082033\",\"15.78313000\",799987]],\"row_count\":1,\"truncated\":false,\"max_rows\":10,\"tables\":[\"trades\"],\"elapsed_ms\":27.9}",
-        "sql": "SELECT quantile(0.5)(size) AS p50, quantile(0.9)(size) AS p90, quantile(0.99)(size) AS p99, quantile(0.999)(size) AS p999, max(size) AS max_size, count() AS total FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive'"
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":200,\"tables\":[\"collector_events\"],\"elapsed_ms\":2.2}",
+        "sql": "SELECT toStartOfMinute(ts) AS minute, countIf(kind = 'disconnect') AS disconnects, countIf(kind = 'recovered') AS recovered, groupUniqArrayIf(detail, kind = 'disconnect') AS reasons, min(ts) AS first_ts, max(ts) AS last_ts FROM collector_events WHERE ts >= '2026-12-07 16:00:00' AND ts < '2026-12-08 16:00:00' AND kind IN ('disconnect', 'recovered') GROUP BY minute ORDER BY minute"
       },
       {
         "id": "E10",
         "tool": "run_sql",
         "args": {
-          "sql": "SELECT count() AS cnt, size FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 1.0 ORDER BY size DESC LIMIT 20",
-          "max_rows": 20
+          "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id",
+          "max_rows": 200
         },
-        "by": "model",
-        "outcome": "tool_error",
-        "output": "[sql_error] NOT_AN_AGGREGATE：Column 'ticktrace_oncall_eval.trades.size' is not under aggregate function and not in GROUP BY keys. In query SELECT count() AS cnt, size FROM trades WHERE (inst_id = 'BTC-USDT') AND (exch_ts >= '2026-12-07 16:00:00') AND (exch_ts < '2026-12-08 16:00:00') AND (source = 'archive') AND (size > 1.) ORD",
-        "sql": "SELECT count() AS cnt, size FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 1.0 ORDER BY size DESC LIMIT 20"
+        "by": "rule",
+        "outcome": "ok",
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":200,\"tables\":[\"trades\"],\"elapsed_ms\":5.9}",
+        "sql": "WITH per AS (SELECT inst_id, toStartOfMinute(exch_ts) AS m, count() AS n, quantileExact(0.99)(toInt64(dateDiff('millisecond', exch_ts, recv_ts))) AS p99 FROM trades WHERE source = 'ws' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' GROUP BY inst_id, m) SELECT p.inst_id AS inst_id, p.m AS minute, p.n AS trades, p.p99 AS p99_ms, round(p.n / b.med, 1) AS trades_vs_median FROM per AS p INNER JOIN (SELECT inst_id, quantileExact(0.5)(n) AS med FROM per GROUP BY inst_id) AS b USING (inst_id) WHERE p.p99 > 1000 ORDER BY minute, inst_id"
       },
       {
         "id": "E11",
         "tool": "run_sql",
         "args": {
-          "sql": "SELECT size, count() AS cnt FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 1.0 GROUP BY size ORDER BY size DESC LIMIT 20",
-          "max_rows": 20
+          "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source ORDER BY inst_id, source"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"size\",\"cnt\"],\"rows\":[[\"15.78313000\",1],[\"15.75154000\",1],[\"14.85253216\",1],[\"14.24369365\",1],[\"12.78720000\",1],[\"12.74482914\",1],[\"12.21870291\",1],[\"12.21707158\",1],[\"10.68950193\",1],[\"9.94916775\",1],[\"9.77610998\",1],[\"9.17717486\",1],[\"8.77993871\",1],[\"8.59008484\",1],[\"7.47340000\",1],[\"7.33042166\",1],[\"7.09389706\",1],[\"6.88174595\",1],[\"6.63773439\",1],[\"6.62063110\",1]],\"row_count\":20,\"truncated\":false,\"max_rows\":20,\"tables\":[\"trades\"],\"elapsed_ms\":27.3}",
-        "sql": "SELECT size, count() AS cnt FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 1.0 GROUP BY size ORDER BY size DESC LIMIT 20"
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"cnt\"],\"rows\":[[\"BTC-USDT\",\"archive\",799987],[\"ETH-USDT\",\"archive\",346911]],\"row_count\":2,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":12.0}",
+        "sql": "SELECT inst_id, source, count() AS cnt FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source ORDER BY inst_id, source"
       },
       {
         "id": "E12",
         "tool": "run_sql",
         "args": {
-          "sql": "SELECT count() AS cnt, size FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 5.0 GROUP BY size ORDER BY size DESC LIMIT 30",
-          "max_rows": 30
+          "sql": "SELECT scope, checked_rows, failed_rows, round(failed_rows * 100.0 / checked_rows, 4) AS fail_rate, started_at FROM dq_results WHERE rule = 'trades.trades_volume_jump' AND scope LIKE '%2026-12-08%' ORDER BY started_at"
         },
         "by": "model",
         "outcome": "ok",
-        "output": "{\"columns\":[\"cnt\",\"size\"],\"rows\":[[1,\"15.78313000\"],[1,\"15.75154000\"],[1,\"14.85253216\"],[1,\"14.24369365\"],[1,\"12.78720000\"],[1,\"12.74482914\"],[1,\"12.21870291\"],[1,\"12.21707158\"],[1,\"10.68950193\"],[1,\"9.94916775\"],[1,\"9.77610998\"],[1,\"9.17717486\"],[1,\"8.77993871\"],[1,\"8.59008484\"],[1,\"7.47340000\"],[1,\"7.33042166\"],[1,\"7.09389706\"],[1,\"6.88174595\"],[1,\"6.63773439\"],[1,\"6.62063110\"],[1,\"6.60453094\"],[1,\"6.59911992\"],[1,\"6.58351960\"],[1,\"6.57577649\"],[1,\"6.53914573\"],[1,\"6.52660586\"],[1,\"6.52535961\"],[1,\"6.52455328\"],[1,\"6.51230004\"],[1,\"6.51132264\"]],\"row_count\":30,\"truncated\":false,\"max_rows\":30…（截断）",
-        "sql": "SELECT count() AS cnt, size FROM trades WHERE inst_id = 'BTC-USDT' AND exch_ts >= '2026-12-07 16:00:00' AND exch_ts < '2026-12-08 16:00:00' AND source = 'archive' AND size > 5.0 GROUP BY size ORDER BY size DESC LIMIT 30"
+        "output": "{\"columns\":[],\"rows\":[],\"row_count\":0,\"truncated\":false,\"max_rows\":100,\"tables\":[\"dq_results\"],\"elapsed_ms\":4.8}",
+        "sql": "SELECT scope, checked_rows, failed_rows, round(failed_rows * 100.0 / checked_rows, 4) AS fail_rate, started_at FROM dq_results WHERE rule = 'trades.trades_volume_jump' AND scope LIKE '%2026-12-08%' ORDER BY started_at"
+      },
+      {
+        "id": "E13",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT scope, checked_rows, failed_rows, round(failed_rows * 100.0 / checked_rows, 4) AS fail_rate_pct, started_at FROM dq_results WHERE rule = 'trades_volume_jump' AND scope LIKE '%2026-12-08%' ORDER BY started_at"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"scope\",\"checked_rows\",\"failed_rows\",\"fail_rate_pct\",\"started_at\"],\"rows\":[[\"2026-12-08 [BTC-USDT]\",799987,20443,2.5554,\"2026-12-10T22:27:35.847000Z\"],[\"2026-12-08 [BTC-USDT]\",799987,20443,2.5554,\"2026-12-10T22:27:44.692000Z\"],[\"2026-12-08 [BTC-USDT]\",799987,238,0.0298,\"2026-12-10T22:28:00.748000Z\"],[\"2026-12-08 [ETH-USDT]\",346911,141,0.0406,\"2026-12-10T22:28:02.431000Z\"],[\"2026-12-08 [BTC-USDT]\",799987,238,0.0298,\"2026-12-10T22:28:43.807000Z\"],[\"2026-12-08 [ETH-USDT]\",346911,141,0.0406,\"2026-12-10T22:28:46.304000Z\"],[\"2026-12-08\",1146898,379,0.033,\"2026-12-10T22:37:58.613000Z\"]],\"…（截断）",
+        "sql": "SELECT scope, checked_rows, failed_rows, round(failed_rows * 100.0 / checked_rows, 4) AS fail_rate_pct, started_at FROM dq_results WHERE rule = 'trades_volume_jump' AND scope LIKE '%2026-12-08%' ORDER BY started_at"
+      },
+      {
+        "id": "E14",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, source, count() FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"count()\"],\"rows\":[[\"ETH-USDT\",\"archive\",346911],[\"BTC-USDT\",\"archive\",799987]],\"row_count\":2,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":26.1}",
+        "sql": "SELECT inst_id, source, count() FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source"
+      },
+      {
+        "id": "E15",
+        "tool": "run_sql",
+        "args": {
+          "sql": "SELECT inst_id, source, count() AS cnt, round(avg(size), 4) AS avg_size, quantileExact(0.99)(size) AS p99_size FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source"
+        },
+        "by": "model",
+        "outcome": "ok",
+        "output": "{\"columns\":[\"inst_id\",\"source\",\"cnt\",\"avg_size\",\"p99_size\"],\"rows\":[[\"ETH-USDT\",\"archive\",346911,0.3079,\"4.96620000\"],[\"BTC-USDT\",\"archive\",799987,0.0157,\"0.26453713\"]],\"row_count\":2,\"truncated\":false,\"max_rows\":100,\"tables\":[\"trades\"],\"elapsed_ms\":16.0}",
+        "sql": "SELECT inst_id, source, count() AS cnt, round(avg(size), 4) AS avg_size, quantileExact(0.99)(size) AS p99_size FROM trades WHERE toDate(exch_ts, 'Asia/Shanghai') = '2026-12-08' GROUP BY inst_id, source"
       }
     ]
   }
